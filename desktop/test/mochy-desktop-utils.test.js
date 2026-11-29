@@ -384,3 +384,37 @@ test('renderer DOM IDs match app.js and files contain zero UTF-8 BOM or prompt()
     assert.equal(raw[0] === 0xEF && raw[1] === 0xBB && raw[2] === 0xBF, false, `${rel} must not contain UTF-8 BOM`);
   }
 });
+
+test('lyrics scroll containers keep left glow clearance and left-anchored scale transform', () => {
+  const desktopRoot = path.resolve(__dirname, '..');
+  const css = fs.readFileSync(path.join(desktopRoot, 'renderer', 'styles.css'), 'utf8');
+
+  const extractRule = (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = css.match(new RegExp(`^${escaped}\\s*\\{([\\s\\S]*?)\\}`, 'm'));
+    assert.ok(match, `Missing CSS rule for ${selector}`);
+    return match[1];
+  };
+
+  const extractLeftPaddingPx = (ruleBody) => {
+    const padLeftMatch = ruleBody.match(/padding-left:\s*([\d.]+)px/i);
+    if (padLeftMatch) return Number(padLeftMatch[1]);
+    const shorthandMatch = ruleBody.match(/padding:\s*([^\r\n;]+)/i);
+    assert.ok(shorthandMatch, 'Missing padding declaration');
+    const parts = shorthandMatch[1].trim().split(/\s+/).map(s => parseFloat(s));
+    if (parts.length === 4) return parts[3];
+    if (parts.length === 2 || parts.length === 3) return parts[1];
+    return parts[0] || 0;
+  };
+
+  const lyricLineRule = extractRule('.lyric-line');
+  assert.match(lyricLineRule, /transform-origin:\s*left\s+center\s*;/);
+  assert.match(lyricLineRule, /max-width:\s*calc\(/);
+
+  for (const selector of ['.lyrics-scroll-box', '.side-panel-scroll']) {
+    const rule = extractRule(selector);
+    assert.match(rule, /overflow-x:\s*hidden\s*;/, `${selector} must hide horizontal overflow cleanly`);
+    const leftPad = extractLeftPaddingPx(rule);
+    assert.ok(leftPad >= 12, `${selector} left padding (${leftPad}px) must be >= 12px so active glyphs and text-shadow glow never clip`);
+  }
+});

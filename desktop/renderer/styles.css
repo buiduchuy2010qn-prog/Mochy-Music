@@ -685,15 +685,18 @@ body.floating-layout .mochy-viewport {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-right: 4px;
+  margin: 0 -10px 0 -14px;
+  padding: 10px 14px 18px 14px;
 }
 
 .desktop-side-panel .lyric-line {
   font-size: 16.5px;
   line-height: 1.38;
+  max-width: calc(100% - 8px);
 }
 
 .queue-mini-row {
@@ -3157,8 +3160,11 @@ body.blur-enabled .mochy-nav-pill {
 
 .lyrics-scroll-box {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding-right: 8px;
+  overflow-x: hidden;
+  margin: 0 -16px 0 -20px;
+  padding: 12px 24px 24px 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -3171,6 +3177,10 @@ body.blur-enabled .mochy-nav-pill {
   color: rgba(255, 255, 255, 0.32);
   line-height: 1.35;
   cursor: pointer;
+  transform-origin: left center;
+  max-width: calc(100% - 10px);
+  overflow-wrap: break-word;
+  padding: 2px 0;
   transition: color 0.2s ease, transform 0.2s ease;
 }
 
@@ -3266,6 +3276,7 @@ body.blur-enabled .mochy-nav-pill {
   width: min(500px, 100%);
   max-height: 86vh;
   overflow-y: auto;
+  overflow-x: hidden;
   background: #0B0B0C;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 28px;

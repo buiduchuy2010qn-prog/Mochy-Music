@@ -56,7 +56,7 @@
   const lastPlayback = storage.get('mochy_last_playback_v1', null);
 
   const state = {
-    appInfo: { version: '12.3.5', buildNumber: '1305', otaRepoUrl: 'https://github.com/buiduchuy2010qn-prog/Mochy-Music' },
+    appInfo: { version: '12.3.6', buildNumber: '1306', otaRepoUrl: 'https://github.com/buiduchuy2010qn-prog/Mochy-Music' },
     activeTab: 'home',
     settingsOpen: false,
     settingsSubtab: 'customisation',

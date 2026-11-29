@@ -958,8 +958,8 @@ app.on('window-all-closed', () => {
 // ==================== IPC HANDLERS ====================
 ipcMain.handle('app:info', () => ({
   version: pkg.version,
-  buildNumber: pkg.buildNumber || '1305',
-  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1305'}`,
+  buildNumber: pkg.buildNumber || '1306',
+  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1306'}`,
   platform: process.platform,
   arch: process.arch,
   otaRepoUrl: `https://github.com/${OTA_OWNER}/${OTA_REPO}`,
@@ -1637,17 +1637,17 @@ ipcMain.handle('ota:check', async () => {
       return { status: 'error', message: 'Không đọc được danh sách bản phát hành trên GitHub' };
     }
 
-    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.5');
+    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.6');
     if (!picked) {
       return {
         status: 'upToDate',
-        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1305'})`
+        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1306'})`
       };
     }
 
     return {
       status: 'available',
-      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1305'})`,
+      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1306'})`,
       latestVersion: picked.latestVersion,
       title: picked.newest.name || picked.newest.tag_name,
       tag: picked.newest.tag_name,
