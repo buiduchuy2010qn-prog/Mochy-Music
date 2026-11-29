@@ -457,6 +457,94 @@ function classifyDroppedPaths(filePaths) {
   return { audioTracks, playlistFiles };
 }
 
+function foldComparableText(input) {
+  return String(input || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escapeRegExp(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parseFlexibleDurationSec(raw) {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw > 0 ? raw : 0;
+  }
+  const s = String(raw || '').trim();
+  if (!s) return 0;
+  if (/^\d+(?:\.\d+)?$/.test(s)) {
+    const n = parseFloat(s);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  const colonMatch = /^(\d+):(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/.exec(s);
+  if (!colonMatch) return 0;
+  if (colonMatch[3] !== undefined) {
+    return parseInt(colonMatch[1], 10) * 3600 + parseInt(colonMatch[2], 10) * 60 + parseFloat(colonMatch[3]);
+  }
+  return parseInt(colonMatch[1], 10) * 60 + parseFloat(colonMatch[2]);
+}
+
+function extractArtistAliases(titleArtist, cleanChannelArtist, featArtist, rawArtist) {
+  const candidates = [];
+  const pushAlias = (val) => {
+    const cleaned = String(val || '')
+      .replace(/\s*[-–—|•]?\s*\b(?:official(?:\s*channel|\s*music)?|topic|vevo)\b\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned && cleaned.length >= 2) {
+      candidates.push(cleaned);
+    }
+  };
+
+  for (const src of [titleArtist, featArtist, cleanChannelArtist, rawArtist]) {
+    if (!src) continue;
+    const parts = String(src)
+      .split(/\s*(?:,|&|•|\||\/|\bx\b|\bft\.?\b|\bfeat\.?\b|\bfeaturing\b|\bwith\b)\s*/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      // Split dual stylized stage names such as "(S)TRONG Trọng Hiếu" — prefer individual names first for faster API hits
+      const dualParen = /^(\([^)]{1,15}\)\s*[A-Za-z0-9][A-Za-z0-9._-]{1,24})\s+(.+)$/.exec(part);
+      if (dualParen) {
+        const stylized = dualParen[1].trim();
+        const plainStylized = stylized.replace(/[()]/g, '').trim();
+        pushAlias(stylized);
+        pushAlias(dualParen[2].trim());
+        pushAlias(part);
+        if (plainStylized && plainStylized !== stylized) pushAlias(plainStylized);
+      } else {
+        pushAlias(part);
+        if (/^\([^)]+\)[A-Za-z0-9]/.test(part)) {
+          const plainOnly = part.replace(/[()]/g, '').trim();
+          if (plainOnly && plainOnly !== part) pushAlias(plainOnly);
+        }
+      }
+    }
+    pushAlias(src);
+  }
+
+  const seen = new Set();
+  const unique = [];
+  for (const alias of candidates) {
+    const key = foldComparableText(alias);
+    if (!key || key.length < 2) continue;
+    if (['official', 'music', 'channel', 'artist', 'nghe si'].includes(key)) continue;
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(alias);
+    }
+  }
+  return unique;
+}
+
+const MEDIA_PAREN_REGEX = /\((?:[^)]*(?:\bofficial\b|\bmusic\b|\bvideo\b|\bmv\b|\bm\/v\b|\blyrics?\b|\baudio\b|\bvisualizer\b|\blive\b|\bremaster(?:ed)?\b|\bversion\b|\bedit\b|\bhd\b|\b4k\b|\bprod\b|\bost\b|\bcover\b|\bkaraoke\b|\bver\.?\b|\bvietsub\b|\bsub\b|\bft\.?\b|\bfeat\.?\b|\bfeaturing\b|\bwith\s+|\bexplicit\b|\bclean\b|\bacoustic\b|\bremix\b))[^)]*\)/gi;
+
 function parseLrcText(rawLrc) {
   if (!rawLrc || typeof rawLrc !== 'string') return [];
   const synced = [];
@@ -482,19 +570,21 @@ function parseLrcText(rawLrc) {
 function parseSmartTrackQueries(track) {
   const rawTitle = String(track?.title || '').trim();
   const rawArtist = String(track?.artist || '').trim();
+  const isMusicVideo = Boolean(track?.isVideo) ||
+    /\b(?:official\s*(?:music\s*)?video|official\s*mv|m\/v|\bmv\b|performance\s*video|music\s*video|lyric\s*video)\b/i.test(rawTitle);
 
   let t = rawTitle
     .replace(/\|.*$/g, '')
     .replace(/\/\/.*$/g, '')
     .replace(/【.*?】/g, '')
     .replace(/\[.*?\]/g, '')
-    .replace(/\((?:[^)]*(?:official|music|video|mv|lyrics?|audio|visualizer|live|remaster|version|edit|hd|4k|prod|ost|cover|karaoke|ver)[^)]*)\)/gi, '')
-    .replace(/\b(?:official\s*(?:music\s*)?video|official\s*mv|official\s*audio|lyric\s*video|visualizer|mv|hd|4k)\b/gi, '')
+    .replace(MEDIA_PAREN_REGEX, '')
+    .replace(/\b(?:official\s*(?:music\s*)?video|official\s*mv|official\s*audio|lyric\s*video|visualizer|m\/v|mv|hd|4k)\b/gi, '')
     .replace(/\s+/g, ' ')
     .replace(/^[\s\-|•–—]+|[\s\-|•–—]+$/g, '');
 
   const cleanChannelArtist = rawArtist
-    .split(/[/|•,]|\b(?:official|channel|music|vevo|entertainment)\b/i)[0]
+    .split(/[/|•]|\b(?:official|channel|music|vevo|entertainment|records)\b/i)[0]
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -509,30 +599,34 @@ function parseSmartTrackQueries(track) {
   }
 
   let featArtist = '';
-  const featMatch = /(?:^|\s|\()(?:ft\.?|feat\.?|featuring)\s+([^()[\]]+)/i.exec(songPart);
+  const featMatch = /(?:^|\s|\()(?:ft\.?|feat\.?|featuring|with)\s+([^()[\]]+)/i.exec(songPart);
   if (featMatch) {
     featArtist = featMatch[1].replace(/[()]/g, '').trim();
   }
 
+  // Strip only trailing featured/media modifiers, preserving stage-name parens like "(S)TRONG"
   const songClean = songPart
-    .replace(/\s*\(?(?:ft\.?|feat\.?|featuring)\s+.*$/i, '')
-    .replace(/\s*\(.*?\)\s*/g, ' ')
+    .replace(/\s*\(?(?:ft\.?|feat\.?|featuring|with)\s+[^)]*\)?/gi, '')
+    .replace(MEDIA_PAREN_REGEX, '')
     .replace(/\s+/g, ' ')
     .trim();
 
+  const artistAliases = extractArtistAliases(titleArtist, cleanChannelArtist, featArtist, rawArtist);
+  const primaryArtist = artistAliases[0] || titleArtist || cleanChannelArtist || rawArtist;
+
   const reverseSong = dashParts.length >= 2
-    ? dashParts[0].replace(/\s*\(?(?:ft\.?|feat\.?|featuring)\s+.*$/i, '').trim()
+    ? dashParts[0].replace(/\s*\(?(?:ft\.?|feat\.?|featuring|with)\s+.*$/i, '').trim()
     : '';
   const reverseArtist = dashParts.length >= 2 ? dashParts[1].trim() : '';
 
+  const effectiveSong = songClean || t;
   const rawCandidates = [
-    `${songClean} ${titleArtist} ${featArtist}`,
-    `${songClean} ${featArtist}`,
-    `${songClean} ${titleArtist}`,
-    `${songClean} ${cleanChannelArtist}`,
+    ...artistAliases.slice(0, 4).map(alias => `${effectiveSong} ${alias}`),
+    `${effectiveSong} ${titleArtist} ${featArtist}`,
+    `${effectiveSong} ${featArtist}`,
     reverseSong && reverseArtist ? `${reverseSong} ${reverseArtist}` : '',
     `${t} ${cleanChannelArtist}`,
-    songClean,
+    effectiveSong,
     t
   ];
 
@@ -547,10 +641,361 @@ function parseSmartTrackQueries(track) {
   }
 
   return {
-    songClean: songClean || t,
-    primaryArtist: titleArtist || cleanChannelArtist || rawArtist,
+    songClean: effectiveSong,
+    primaryArtist,
     featArtist,
+    artistAliases,
+    isMusicVideo,
     candidates
+  };
+}
+
+function isTitleAndArtistMatch(candidateTitle, candidateArtist, parsedQuery) {
+  const foldedSong = foldComparableText(parsedQuery?.songClean || '');
+  const candStripped = String(candidateTitle || '')
+    .replace(MEDIA_PAREN_REGEX, ' ')
+    .replace(/\s*[-–—]\s*(?:remaster(?:ed)?|live|acoustic|remix|version|ver\.?)\b.*$/i, '')
+    .trim();
+  const foldedCandTitle = foldComparableText(candStripped || candidateTitle || '');
+
+  let titleOk = false;
+  if (foldedSong && foldedCandTitle) {
+    if (foldedCandTitle === foldedSong) {
+      titleOk = true;
+    } else if (
+      new RegExp(`(?:^| )${escapeRegExp(foldedSong)}(?:$| )`).test(foldedCandTitle) ||
+      (foldedCandTitle.length >= 3 && new RegExp(`(?:^| )${escapeRegExp(foldedCandTitle)}(?:$| )`).test(foldedSong))
+    ) {
+      const songTokens = foldedSong.split(' ').filter(Boolean);
+      const candTokens = foldedCandTitle.split(' ').filter(Boolean);
+      titleOk = Math.abs(candTokens.length - songTokens.length) <= 3;
+    } else {
+      const songTokens = foldedSong.split(' ').filter(Boolean);
+      const candTokens = foldedCandTitle.split(' ').filter(Boolean);
+      if (songTokens.length >= 2 && candTokens.length <= songTokens.length + 3) {
+        const candSet = new Set(candTokens);
+        titleOk = songTokens.every(tok => candSet.has(tok));
+      }
+    }
+  }
+
+  const aliases = Array.isArray(parsedQuery?.artistAliases) && parsedQuery.artistAliases.length
+    ? parsedQuery.artistAliases
+    : (parsedQuery?.primaryArtist ? [parsedQuery.primaryArtist] : []);
+  const foldedAliases = aliases.map(foldComparableText).filter(a => a.length >= 2);
+  const foldedCandArtist = foldComparableText(candidateArtist || '');
+
+  let artistOk = false;
+  if (foldedAliases.length === 0) {
+    artistOk = titleOk;
+  } else if (foldedCandArtist) {
+    artistOk = foldedAliases.some((al) => {
+      const tokenRe = new RegExp(`(?:^| )${escapeRegExp(al)}(?:$| )`);
+      if (tokenRe.test(foldedCandArtist)) return true;
+      if (foldedCandArtist.length >= 3) {
+        const revRe = new RegExp(`(?:^| )${escapeRegExp(foldedCandArtist)}(?:$| )`);
+        if (revRe.test(al)) return true;
+      }
+      return false;
+    });
+  }
+
+  return { titleOk, artistOk, bothOk: titleOk && artistOk };
+}
+
+function filterAndPickSimpMusicItem(items, trackDurationSec, parsedQuery) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const knownDur = Number(trackDurationSec) > 0 ? Number(trackDurationSec) : 0;
+  const scored = [];
+
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const synced = parseLrcText(item.syncedLyrics || item.richSyncLyrics || '');
+    const plain = String(item.plainLyrics || '').trim() || synced.map(s => s.text).join('\n');
+    if (synced.length === 0 && !plain) continue;
+
+    const itemDur = Number(item.durationSeconds || item.duration || 0);
+    if (knownDur > 0) {
+      if (itemDur > 0 && Math.abs(itemDur - knownDur) > 10) continue;
+      if (itemDur <= 0 && synced.length > 0 && synced[synced.length - 1].time > knownDur + 8) continue;
+    }
+
+    const candTitle = String(item.songTitle || item.title || '').trim();
+    const candArtist = String(item.artistName || item.artist || '').trim();
+    const match = isTitleAndArtistMatch(candTitle || parsedQuery?.songClean || '', candArtist, parsedQuery);
+
+    if (candTitle && !match.titleOk) continue;
+    if (candArtist && !match.artistOk) {
+      const exactDurMatch = knownDur > 0 && itemDur > 0 && Math.abs(itemDur - knownDur) <= 3 && match.titleOk;
+      if (!exactDurMatch) continue;
+    }
+
+    const durDiff = (knownDur > 0 && itemDur > 0) ? Math.abs(itemDur - knownDur) : 5;
+    const score = (synced.length >= 3 ? 1000 : (synced.length > 0 ? 400 : 0)) +
+      (match.bothOk ? 300 : 0) -
+      durDiff * 10;
+
+    scored.push({
+      score,
+      result: {
+        synced,
+        plain,
+        provider: 'SimpMusic',
+        hasWordSync: false,
+        durationSec: itemDur > 0 ? itemDur : (synced.length ? Math.round(synced[synced.length - 1].time) : 0),
+        trackName: candTitle || parsedQuery?.songClean || '',
+        artistName: candArtist || parsedQuery?.primaryArtist || ''
+      }
+    });
+  }
+
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0].result;
+}
+
+function parseYouLyPlusResponse(data, parsedQuery) {
+  if (!data || !Array.isArray(data.lyrics) || data.lyrics.length === 0) return null;
+  const isWordType = String(data.type || '').toLowerCase() === 'word';
+  const synced = [];
+
+  for (const rawLine of data.lyrics) {
+    if (!rawLine || typeof rawLine !== 'object') continue;
+    const startMs = Number(rawLine.time);
+    if (!Number.isFinite(startMs) || startMs < 0) continue;
+    const lineDurMs = Math.max(0, Number(rawLine.duration) || 0);
+    const startSec = +(startMs / 1000).toFixed(3);
+    const endSec = +((startMs + lineDurMs) / 1000).toFixed(3);
+
+    let words = null;
+    if (isWordType && Array.isArray(rawLine.syllabus) && rawLine.syllabus.length > 0) {
+      words = [];
+      for (const syl of rawLine.syllabus) {
+        if (!syl || typeof syl !== 'object') continue;
+        const wText = String(syl.text || '');
+        if (!wText) continue;
+        const wStartMs = Number(syl.time);
+        const wDurMs = Math.max(80, Number(syl.duration) || 0);
+        if (!Number.isFinite(wStartMs) || wStartMs < 0) continue;
+        words.push({
+          time: +(wStartMs / 1000).toFixed(3),
+          endTime: +((wStartMs + wDurMs) / 1000).toFixed(3),
+          text: wText
+        });
+      }
+      if (words.length === 0) words = null;
+    }
+
+    const textFromSyl = words ? words.map(w => w.text).join('').replace(/\s+/g, ' ').trim() : '';
+    const text = String(rawLine.text || textFromSyl || '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+
+    // If word tokens have no spaces at all while line text has spaces, append spaces to intermediate tokens.
+    if (words && words.length > 1 && text.includes(' ') && !words.some(w => /\s/.test(w.text))) {
+      for (let i = 0; i < words.length - 1; i++) {
+        words[i].text = `${words[i].text} `;
+      }
+    }
+
+    synced.push({
+      time: startSec,
+      endTime: endSec > startSec ? endSec : +(startSec + 0.5).toFixed(3),
+      text,
+      ...(words ? { words } : {})
+    });
+  }
+
+  if (synced.length === 0) return null;
+  synced.sort((a, b) => a.time - b.time);
+
+  const metaDur = parseFlexibleDurationSec(data?.metadata?.totalDuration);
+  const lastEnd = synced[synced.length - 1].endTime || synced[synced.length - 1].time;
+  const durationSec = metaDur > 0 ? Math.round(metaDur) : Math.round(lastEnd);
+
+  return {
+    synced,
+    plain: synced.map(s => s.text).join('\n'),
+    provider: 'YouLyPlus',
+    hasWordSync: synced.some(l => Array.isArray(l.words) && l.words.length > 0),
+    durationSec,
+    trackName: String(data?.metadata?.title || parsedQuery?.songClean || '').trim(),
+    artistName: String(data?.metadata?.artist || parsedQuery?.primaryArtist || '').trim()
+  };
+}
+
+function pickBestLrcLibItem(items, trackDurationSec, parsedQuery) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const knownDur = Number(trackDurationSec) > 0 ? Number(trackDurationSec) : 0;
+  const isMV = !!parsedQuery?.isMusicVideo;
+  const scored = [];
+
+  for (const item of items) {
+    if (!item || typeof item !== 'object' || item.instrumental) continue;
+    const synced = item.syncedLyrics ? parseLrcText(item.syncedLyrics) : [];
+    const plain = String(item.plainLyrics || '').trim() || synced.map(s => s.text).join('\n');
+    if (synced.length === 0 && !plain) continue;
+
+    const match = isTitleAndArtistMatch(item.trackName || '', item.artistName || '', parsedQuery);
+    if (!match.titleOk) continue;
+
+    const itemDur = Number(item.duration) > 0 ? Number(item.duration) : 0;
+    const hasAliases = Array.isArray(parsedQuery?.artistAliases) && parsedQuery.artistAliases.length > 0;
+    if (!match.artistOk) {
+      const allowUnknownArtist = !hasAliases && knownDur > 0 && itemDur > 0 && Math.abs(itemDur - knownDur) <= 4;
+      if (!allowUnknownArtist) continue;
+    }
+
+    if (!isMV && knownDur > 0 && itemDur > 0 && Math.abs(itemDur - knownDur) > 25) {
+      continue;
+    }
+
+    const durDiff = (knownDur > 0 && itemDur > 0) ? Math.abs(itemDur - knownDur) : 8;
+    const score = (synced.length >= 3 ? 1000 : (synced.length > 0 ? 400 : 0)) +
+      (match.bothOk ? 300 : 0) -
+      (isMV ? Math.min(durDiff, 60) * 0.5 : durDiff * 10);
+
+    scored.push({
+      score,
+      result: {
+        synced,
+        plain,
+        provider: 'LRCLIB',
+        hasWordSync: false,
+        durationSec: itemDur > 0 ? Math.round(itemDur) : (synced.length ? Math.round(synced[synced.length - 1].time) : 0),
+        trackName: String(item.trackName || parsedQuery?.songClean || '').trim(),
+        artistName: String(item.artistName || parsedQuery?.primaryArtist || '').trim()
+      }
+    });
+  }
+
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0].result;
+}
+
+function medianOf(nums) {
+  if (!nums.length) return 0;
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+function computeMvIntroOffsetSec({
+  trackDurationSec = 0,
+  lyricsDurationSec = 0,
+  isMusicVideo = false,
+  sponsorSegments = [],
+  captionCues = [],
+  syncedLines = []
+}) {
+  if (!Array.isArray(syncedLines) || syncedLines.length < 3) return 0;
+
+  // Stage A: Exact lyric-to-caption anchor alignment (same principle as Android CaptionAligner.kt)
+  if (Array.isArray(captionCues) && captionCues.length >= 3) {
+    const captionCount = new Map();
+    const foldedCaptions = captionCues
+      .map(c => ({ time: Number(c?.time), norm: foldComparableText(c?.text || '') }))
+      .filter(c => Number.isFinite(c.time) && c.norm.length >= 12);
+    for (const c of foldedCaptions) {
+      captionCount.set(c.norm, (captionCount.get(c.norm) || 0) + 1);
+    }
+
+    const lineCount = new Map();
+    const foldedLines = syncedLines
+      .map(l => ({ time: Number(l?.time), norm: foldComparableText(l?.text || '') }))
+      .filter(l => Number.isFinite(l.time) && l.norm.length >= 12);
+    for (const l of foldedLines) {
+      lineCount.set(l.norm, (lineCount.get(l.norm) || 0) + 1);
+    }
+
+    const deltas = [];
+    for (const l of foldedLines) {
+      if (lineCount.get(l.norm) !== 1) continue;
+      const cap = foldedCaptions.find(c =>
+        captionCount.get(c.norm) === 1 &&
+        (c.norm === l.norm || c.norm.includes(l.norm) || l.norm.includes(c.norm))
+      );
+      if (cap) {
+        deltas.push(cap.time - l.time);
+      }
+    }
+
+    if (deltas.length >= 3) {
+      const med = medianOf(deltas);
+      const mad = medianOf(deltas.map(d => Math.abs(d - med)));
+      if (mad <= 2.2 && Math.abs(med) >= 2.5 && Math.abs(med) <= 180) {
+        return Math.round(med * 100) / 100;
+      }
+    }
+  }
+
+  // Stage B: SponsorBlock non-music skit intro segment at the start of MV
+  const knownTrackDur = Number(trackDurationSec) > 0 ? Number(trackDurationSec) : 0;
+  const knownLyricDur = Number(lyricsDurationSec) > 0 ? Number(lyricsDurationSec) : 0;
+  const durationGap = (knownTrackDur > 0 && knownLyricDur > 0) ? (knownTrackDur - knownLyricDur) : null;
+
+  if (durationGap !== null && durationGap < 10) {
+    return 0;
+  }
+
+  if ((durationGap !== null && durationGap >= 10) || (durationGap === null && isMusicVideo)) {
+    const segs = Array.isArray(sponsorSegments) ? sponsorSegments : [];
+    const prioritized = [...segs].sort((a, b) => {
+      const scoreCat = c => (c === 'music_offtopic' ? 0 : (c === 'intro' ? 1 : 2));
+      return scoreCat(a?.category) - scoreCat(b?.category);
+    });
+    for (const seg of prioritized) {
+      if (!seg || !Array.isArray(seg.segment) || seg.segment.length < 2) continue;
+      if (seg.category !== 'music_offtopic' && seg.category !== 'intro') continue;
+      const start = Number(seg.segment[0]);
+      const end = Number(seg.segment[1]);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+      if (start <= 2.5 && end >= 4.0 && end <= 150) {
+        if (durationGap !== null && end > durationGap + 15) continue;
+        return Math.round(end * 100) / 100;
+      }
+    }
+  }
+
+  return 0;
+}
+
+function shiftSyncedLyrics(lyricsObj, offsetSec) {
+  if (!lyricsObj || !Array.isArray(lyricsObj.synced) || !offsetSec || Math.abs(offsetSec) < 0.2) {
+    return lyricsObj;
+  }
+  const shiftedSynced = lyricsObj.synced.map((line) => {
+    const nextLine = {
+      ...line,
+      time: Math.max(0, +(Number(line.time || 0) + offsetSec).toFixed(3))
+    };
+    if (Number.isFinite(line.endTime)) {
+      nextLine.endTime = Math.max(nextLine.time, +(Number(line.endTime) + offsetSec).toFixed(3));
+    }
+    if (Array.isArray(line.words)) {
+      nextLine.words = line.words.map(w => ({
+        ...w,
+        time: Math.max(0, +(Number(w.time || 0) + offsetSec).toFixed(3)),
+        endTime: Math.max(0, +(Number(w.endTime || w.time || 0) + offsetSec).toFixed(3))
+      }));
+    }
+    return nextLine;
+  });
+
+  return {
+    ...lyricsObj,
+    synced: shiftedSynced,
+    autoOffsetSec: Math.round(offsetSec * 100) / 100
+  };
+}
+
+function computeMaximizedInsets(bounds, workArea) {
+  if (!bounds || !workArea) return { top: 0, right: 0, bottom: 0, left: 0 };
+  return {
+    top: Math.max(0, Math.min(24, Math.round((Number(workArea.y) || 0) - (Number(bounds.y) || 0)))),
+    left: Math.max(0, Math.min(24, Math.round((Number(workArea.x) || 0) - (Number(bounds.x) || 0)))),
+    right: Math.max(0, Math.min(24, Math.round(((Number(bounds.x) || 0) + (Number(bounds.width) || 0)) - ((Number(workArea.x) || 0) + (Number(workArea.width) || 0))))),
+    bottom: Math.max(0, Math.min(24, Math.round(((Number(bounds.y) || 0) + (Number(bounds.height) || 0)) - ((Number(workArea.y) || 0) + (Number(workArea.height) || 0)))))
   };
 }
 
@@ -561,11 +1006,14 @@ module.exports = {
   compareVersions,
   selectDesktopReleaseUpdate,
   clampWindowBounds,
+  computeMaximizedInsets,
   compactCloudThumbUrl,
   expandCloudThumbUrl,
   isLocalOnlyTrack,
   durationTextToSeconds,
   secondsToDurationText,
+  parseFlexibleDurationSec,
+  foldComparableText,
   encodePlaylistCode,
   decodePlaylistCode,
   encodeMochyPlFileBuffer,
@@ -573,5 +1021,11 @@ module.exports = {
   buildLocalTrackFromPath,
   classifyDroppedPaths,
   parseLrcText,
-  parseSmartTrackQueries
+  parseSmartTrackQueries,
+  isTitleAndArtistMatch,
+  filterAndPickSimpMusicItem,
+  parseYouLyPlusResponse,
+  pickBestLrcLibItem,
+  computeMvIntroOffsetSec,
+  shiftSyncedLyrics
 };

@@ -5,10 +5,12 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 
 const {
+  foldComparableText,
   parseFullVersion,
   compareVersions,
   selectDesktopReleaseUpdate,
   clampWindowBounds,
+  computeMaximizedInsets,
   expandCloudThumbUrl,
   compactCloudThumbUrl,
   encodePlaylistCode,
@@ -17,7 +19,13 @@ const {
   decodeMochyPlFileBuffer,
   classifyDroppedPaths,
   parseLrcText,
-  parseSmartTrackQueries
+  parseSmartTrackQueries,
+  isTitleAndArtistMatch,
+  filterAndPickSimpMusicItem,
+  parseYouLyPlusResponse,
+  pickBestLrcLibItem,
+  computeMvIntroOffsetSec,
+  shiftSyncedLyrics
 } = require('../lib/mochy-desktop-utils');
 
 test('parseFullVersion and compareVersions parse tags and builds accurately', () => {
@@ -166,6 +174,178 @@ test('parseLrcText, parseSmartTrackQueries, and classifyDroppedPaths work cleanl
   assert.equal(dropped.audioTracks.length, 1);
   assert.equal(dropped.audioTracks[0].ext, 'FLAC');
   assert.equal(dropped.playlistFiles.length, 1);
+});
+
+test('parseSmartTrackQueries preserves stylized parens, splits dual stage names & flags MV', () => {
+  const mv = parseSmartTrackQueries({
+    title: '(S)TRONG Trọng Hiếu - Kho Báu | Official Music Video',
+    artist: 'Trong Hieu Official'
+  });
+  assert.equal(mv.songClean, 'Kho Báu');
+  assert.equal(mv.isMusicVideo, true);
+  assert.ok(mv.artistAliases.includes('(S)TRONG'));
+  assert.ok(mv.artistAliases.includes('Trọng Hiếu'));
+  assert.ok(mv.artistAliases.some(a => foldComparableText(a) === 'trong hieu'));
+  assert.ok(mv.candidates.some(c => c === 'Kho Báu (S)TRONG'));
+  assert.ok(mv.candidates.some(c => c === 'Kho Báu Trọng Hiếu'));
+
+  // Non-Latin titles (Japanese/Korean) remain intact under foldComparableText comparison
+  const jp = parseSmartTrackQueries({ title: 'YOASOBI - 夜に駆ける (Official Music Video)', artist: 'Ayase / YOASOBI' });
+  assert.equal(jp.songClean, '夜に駆ける');
+  assert.equal(isTitleAndArtistMatch('夜に駆ける', 'YOASOBI', jp).bothOk, true);
+});
+
+test('filterAndPickSimpMusicItem rejects poisoned wrong-duration rap entry and accepts real match', () => {
+  const mvQuery = parseSmartTrackQueries({
+    title: '(S)TRONG Trọng Hiếu - Kho Báu | Official Music Video',
+    artist: 'Trong Hieu Official'
+  });
+  const poisonedSimpItems = [
+    {
+      id: '6af07e5f000897b4061a',
+      videoId: 'nVOgLUHhfGA',
+      durationSeconds: 183,
+      syncedLyrics: '[00:20.42] Uh, hay ơi là hay, bật beat lên, cậu thích cậu rap luôn\n[00:24.10] Siêu bảnh, siêu chảnh',
+      plainLyrics: 'Uh, hay ơi là hay...'
+    }
+  ];
+  // Playing 4:13 MV (253s): 183s rap entry MUST be rejected
+  assert.equal(filterAndPickSimpMusicItem(poisonedSimpItems, 253, mvQuery), null);
+  // Playing 3:17 Studio Track (197s): 183s entry differs by 14s (> 10s), ALSO rejected
+  assert.equal(filterAndPickSimpMusicItem(poisonedSimpItems, 197, mvQuery), null);
+
+  // Valid SimpMusic entry on studio videoId PY57M4FN5pE (196s vs 197s track)
+  const validItems = [
+    {
+      videoId: 'PY57M4FN5pE',
+      songTitle: 'Kho Báu',
+      artistName: '(S)TRONG',
+      durationSeconds: 196,
+      syncedLyrics: '[00:11.76] Anh vẫn thường ngủ quên trong những nghĩ suy chưa vội tan\n[00:14.80] Mình từng là hai sinh linh\n[00:18.10] Thế nhưng trời mang giấu em'
+    }
+  ];
+  const picked = filterAndPickSimpMusicItem(validItems, 197, mvQuery);
+  assert.ok(picked);
+  assert.equal(picked.provider, 'SimpMusic');
+  assert.equal(picked.synced.length, 3);
+});
+
+test('parseYouLyPlusResponse extracts word-by-word karaoke syllabus timings cleanly', () => {
+  const q = parseSmartTrackQueries({
+    title: '(S)TRONG Trọng Hiếu - Kho Báu | Official Music Video',
+    artist: 'Trong Hieu Official'
+  });
+  const sample = {
+    type: 'Word',
+    metadata: { title: 'Kho Báu', artist: '(S)TRONG', totalDuration: '3:16.753' },
+    lyrics: [
+      {
+        time: 11765,
+        duration: 2885,
+        text: 'Anh vẫn thường ngủ quên',
+        syllabus: [
+          { time: 11765, duration: 221, text: 'Anh ' },
+          { time: 11986, duration: 300, text: 'vẫn ' },
+          { time: 12286, duration: 400, text: 'thường ' },
+          { time: 12686, duration: 450, text: 'ngủ ' },
+          { time: 13136, duration: 1514, text: 'quên' }
+        ]
+      }
+    ]
+  };
+  const parsed = parseYouLyPlusResponse(sample, q);
+  assert.ok(parsed);
+  assert.equal(parsed.provider, 'YouLyPlus');
+  assert.equal(parsed.hasWordSync, true);
+  assert.equal(parsed.durationSec, 197);
+  assert.equal(parsed.synced[0].time, 11.765);
+  assert.equal(parsed.synced[0].words.length, 5);
+  assert.equal(parsed.synced[0].words.map(w => w.text).join(''), 'Anh vẫn thường ngủ quên');
+});
+
+test('pickBestLrcLibItem rejects wrong-artist same-title songs and picks matching entry', () => {
+  const q = parseSmartTrackQueries({
+    title: '(S)TRONG Trọng Hiếu - Kho Báu | Official Music Video',
+    artist: 'Trong Hieu Official'
+  });
+  const items = [
+    {
+      id: 999,
+      trackName: 'Kho Báu',
+      artistName: 'Ca Sĩ Lạ Không Liên Quan',
+      duration: 250,
+      syncedLyrics: '[00:10.00] Lời bài hát hoàn toàn sai ca sĩ\n[00:14.00] Dòng hai\n[00:18.00] Dòng ba'
+    },
+    {
+      id: 33358657,
+      trackName: 'Kho Báu (with Rhymastic)',
+      artistName: 'Trọng Hiếu',
+      duration: 218,
+      syncedLyrics: '[00:11.26] Anh vẫn thường ngủ quên\n[00:14.22] Mình từng là hai sinh linh\n[00:17.06] Thế nhưng trời mang giấu em'
+    }
+  ];
+  const best = pickBestLrcLibItem(items, 253, q);
+  assert.ok(best);
+  assert.equal(best.artistName, 'Trọng Hiếu');
+  assert.ok(best.synced[0].text.includes('Anh vẫn thường ngủ quên'));
+});
+
+test('computeMvIntroOffsetSec and shiftSyncedLyrics align studio lyrics onto MV acting intro', () => {
+  const studioLyrics = {
+    provider: 'YouLyPlus',
+    durationSec: 197,
+    hasWordSync: true,
+    synced: [
+      { time: 11.76, endTime: 14.6, text: 'Anh vẫn thường ngủ quên', words: [{ time: 11.76, endTime: 12.1, text: 'Anh ' }] },
+      { time: 14.8, endTime: 17.5, text: 'Mình từng là hai sinh linh', words: [{ time: 14.8, endTime: 15.2, text: 'Mình ' }] },
+      { time: 18.1, endTime: 21.0, text: 'Thế nhưng trời mang giấu em', words: [{ time: 18.1, endTime: 18.6, text: 'Thế ' }] }
+    ]
+  };
+  const sponsorSegments = [
+    { category: 'music_offtopic', segment: [0, 35.233] },
+    { category: 'outro', segment: [231.322, 253.209] }
+  ];
+
+  // MV (253s) with 197s lyrics shifts forward by +35.23s
+  const mvOffset = computeMvIntroOffsetSec({
+    trackDurationSec: 253,
+    lyricsDurationSec: 197,
+    isMusicVideo: true,
+    sponsorSegments,
+    captionCues: [],
+    syncedLines: studioLyrics.synced
+  });
+  assert.equal(mvOffset, 35.23);
+
+  const shifted = shiftSyncedLyrics(studioLyrics, mvOffset);
+  assert.equal(shifted.autoOffsetSec, 35.23);
+  assert.ok(Math.abs(shifted.synced[0].time - 46.99) < 0.02);
+  assert.ok(Math.abs(shifted.synced[0].words[0].time - 46.99) < 0.02);
+
+  // Studio track (197s) with 197s lyrics MUST NOT double-shift
+  const studioOffset = computeMvIntroOffsetSec({
+    trackDurationSec: 197,
+    lyricsDurationSec: 197,
+    isMusicVideo: false,
+    sponsorSegments,
+    captionCues: [],
+    syncedLines: studioLyrics.synced
+  });
+  assert.equal(studioOffset, 0);
+});
+
+test('computeMaximizedInsets measures Windows negative-frame overhang across DPIs', () => {
+  const insets = computeMaximizedInsets(
+    { x: -8, y: -8, width: 1936, height: 1056 },
+    { x: 0, y: 0, width: 1920, height: 1040 }
+  );
+  assert.deepEqual(insets, { top: 8, right: 8, bottom: 8, left: 8 });
+
+  const clean = computeMaximizedInsets(
+    { x: 0, y: 0, width: 1920, height: 1040 },
+    { x: 0, y: 0, width: 1920, height: 1040 }
+  );
+  assert.deepEqual(clean, { top: 0, right: 0, bottom: 0, left: 0 });
 });
 
 test('renderer DOM IDs match app.js and files contain zero UTF-8 BOM or prompt()', () => {

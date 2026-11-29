@@ -9,14 +9,21 @@ const {
   AUDIO_EXTENSIONS,
   selectDesktopReleaseUpdate,
   clampWindowBounds,
+  computeMaximizedInsets,
+  durationTextToSeconds,
   encodePlaylistCode,
   decodePlaylistCode,
   encodeMochyPlFileBuffer,
   decodeMochyPlFileBuffer,
   buildLocalTrackFromPath,
   classifyDroppedPaths,
-  parseLrcText,
-  parseSmartTrackQueries
+  parseSmartTrackQueries,
+  isTitleAndArtistMatch,
+  filterAndPickSimpMusicItem,
+  parseYouLyPlusResponse,
+  pickBestLrcLibItem,
+  computeMvIntroOffsetSec,
+  shiftSyncedLyrics
 } = require('./lib/mochy-desktop-utils');
 
 const OTA_OWNER = 'buiduchuy2010qn-prog';
@@ -107,7 +114,8 @@ function scheduleSaveWindowBounds() {
   }, 350);
 }
 
-function httpsRequestJson(url, options = {}, postBody = null) {
+function httpsRequestJson(url, options = {}, postBody = null, hops = 0) {
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 12000;
   return new Promise((resolve, reject) => {
     const req = https.request(url, {
       method: options.method || (postBody ? 'POST' : 'GET'),
@@ -117,16 +125,19 @@ function httpsRequestJson(url, options = {}, postBody = null) {
         'Accept-Language': 'vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7',
         ...(options.headers || {})
       },
-      timeout: 15000
+      timeout: timeoutMs
     }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
         res.resume();
-        return httpsRequestJson(new URL(res.headers.location, url).toString(), options, postBody).then(resolve).catch(reject);
+        return httpsRequestJson(new URL(res.headers.location, url).toString(), options, postBody, hops + 1).then(resolve).catch(reject);
       }
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
         const text = Buffer.concat(chunks).toString('utf8');
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return reject(new Error(`HTTP ${res.statusCode}: ${text.slice(0, 140)}`));
+        }
         try {
           resolve(JSON.parse(text));
         } catch (_err) {
@@ -355,9 +366,20 @@ function showAndFocusMainWindow() {
 
 function pushWindowState() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  const isMaximized = mainWindow.isMaximized();
+  const isFullScreen = mainWindow.isFullScreen();
+  let maxInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  if (isMaximized && !isFullScreen) {
+    try {
+      const bounds = mainWindow.getBounds();
+      const display = screen.getDisplayMatching(bounds);
+      maxInsets = computeMaximizedInsets(bounds, display?.workArea);
+    } catch (_) {}
+  }
   mainWindow.webContents.send('window:state', {
-    isMaximized: mainWindow.isMaximized(),
-    isFullScreen: mainWindow.isFullScreen()
+    isMaximized,
+    isFullScreen,
+    maxInsets
   });
 }
 
@@ -409,8 +431,18 @@ function createMainWindow() {
     }
   });
 
-  mainWindow.on('resize', scheduleSaveWindowBounds);
-  mainWindow.on('move', scheduleSaveWindowBounds);
+  mainWindow.on('resize', () => {
+    scheduleSaveWindowBounds();
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized()) {
+      pushWindowState();
+    }
+  });
+  mainWindow.on('move', () => {
+    scheduleSaveWindowBounds();
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized()) {
+      pushWindowState();
+    }
+  });
   mainWindow.on('maximize', () => {
     scheduleSaveWindowBounds();
     pushWindowState();
@@ -606,7 +638,7 @@ function dispatchParsedCliArgs(parsed) {
   }
 }
 
-// Extract YouTube search results via InnerTube API
+// Extract YouTube standard video search results via InnerTube WEB API
 async function searchYouTubeInnerTube(query) {
   const body = {
     context: {
@@ -621,7 +653,7 @@ async function searchYouTubeInnerTube(query) {
   };
   const data = await httpsRequestJson(
     'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
-    { headers: { 'Content-Type': 'application/json' } },
+    { headers: { 'Content-Type': 'application/json' }, timeoutMs: 10000 },
     body
   );
 
@@ -641,7 +673,9 @@ async function searchYouTubeInnerTube(query) {
           title: title,
           artist: author,
           durationText: durationText,
+          durationSec: durationTextToSeconds(durationText),
           thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+          isVideo: true,
           source: 'youtube'
         });
       }
@@ -652,6 +686,101 @@ async function searchYouTubeInnerTube(query) {
   }
   walk(data);
   return results;
+}
+
+function upscaleYtmArtworkUrl(rawUrl, videoId) {
+  const url = String(rawUrl || '').trim();
+  if (url && /^https?:\/\//i.test(url)) {
+    if (url.includes('googleusercontent.com')) {
+      return url.replace(/=w\d+-h\d+[^?]*$/, '=w544-h544-l90-rj');
+    }
+    return url;
+  }
+  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
+}
+
+// Extract clean Studio Audio tracks from YouTube Music InnerTube WEB_REMIX API
+async function searchYouTubeMusicInnerTube(query, onlySongs = true) {
+  const body = {
+    context: {
+      client: {
+        clientName: 'WEB_REMIX',
+        clientVersion: '1.20250101.01.00',
+        hl: 'vi',
+        gl: 'VN'
+      }
+    },
+    query: query
+  };
+  if (onlySongs) {
+    body.params = 'EgWKAQIIAWoKEAkQBRAKEAMQBA==';
+  }
+  const data = await httpsRequestJson(
+    'https://music.youtube.com/youtubei/v1/search?prettyPrint=false',
+    { headers: { 'Content-Type': 'application/json', 'Origin': 'https://music.youtube.com' }, timeoutMs: 10000 },
+    body
+  );
+
+  const results = [];
+  function walk(node) {
+    if (!node || typeof node !== 'object' || results.length >= 25) return;
+    if (node.musicResponsiveListItemRenderer) {
+      const r = node.musicResponsiveListItemRenderer;
+      const videoId = r.playlistItemData?.videoId ||
+        r.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId;
+      const cols = Array.isArray(r.flexColumns) ? r.flexColumns : [];
+      const title = cols[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.map(x => x.text).join('').trim() || '';
+      const metaRuns = cols[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || [];
+      const fullMeta = metaRuns.map(x => x.text || '').join('');
+      const parts = fullMeta.split(' • ').map(s => s.trim()).filter(Boolean);
+      if (parts.length && /^(?:bài hát|song|video|đĩa đơn|single|ep)$/i.test(parts[0])) {
+        parts.shift();
+      }
+      let durationText = '';
+      if (parts.length && /^\d+(?::\d+){1,2}$/.test(parts[parts.length - 1])) {
+        durationText = parts.pop();
+      }
+      const artist = parts[0] || 'Nghệ sĩ';
+      const albumName = parts.length >= 2 ? parts.slice(1).join(' • ') : '';
+      const thumbs = r.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || [];
+      const bestThumb = thumbs.length ? thumbs[thumbs.length - 1].url : '';
+      if (videoId && title && durationText) {
+        results.push({
+          id: videoId,
+          videoId: videoId,
+          title: title,
+          artist: artist,
+          albumName: albumName,
+          durationText: durationText,
+          durationSec: durationTextToSeconds(durationText),
+          thumbnail: upscaleYtmArtworkUrl(bestThumb, videoId),
+          isVideo: false,
+          source: 'youtube'
+        });
+      }
+    }
+    for (const k of Object.keys(node)) {
+      if (results.length < 25) walk(node[k]);
+    }
+  }
+  walk(data);
+  return results;
+}
+
+function mergeDedupTracks(primaryList, secondaryList, limit = 30) {
+  const seen = new Set();
+  const out = [];
+  for (const list of [primaryList, secondaryList]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const id = String(item?.videoId || item?.id || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push(item);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
 }
 
 if (gotSingleInstanceLock) {
@@ -694,8 +823,8 @@ app.on('window-all-closed', () => {
 // ==================== IPC HANDLERS ====================
 ipcMain.handle('app:info', () => ({
   version: pkg.version,
-  buildNumber: pkg.buildNumber || '1303',
-  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1303'}`,
+  buildNumber: pkg.buildNumber || '1304',
+  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1304'}`,
   platform: process.platform,
   arch: process.arch,
   otaRepoUrl: `https://github.com/${OTA_OWNER}/${OTA_REPO}`,
@@ -747,27 +876,42 @@ ipcMain.handle('app:open-external', (_e, url) => {
 
 ipcMain.handle('ytm:search', async (_e, query) => {
   if (!query || !query.trim()) return [];
-  try {
-    return await searchYouTubeInnerTube(query.trim());
-  } catch (_) {
-    return [];
-  }
+  const q = query.trim();
+  const [ytmRes, ytRes] = await Promise.allSettled([
+    searchYouTubeMusicInnerTube(q, true),
+    searchYouTubeInnerTube(q)
+  ]);
+  const studioSongs = ytmRes.status === 'fulfilled' ? ytmRes.value : [];
+  const videoResults = ytRes.status === 'fulfilled' ? ytRes.value : [];
+  return mergeDedupTracks(studioSongs, videoResults, 30);
 });
 
 ipcMain.handle('ytm:trending', async (_e, category) => {
   const queries = {
-    vpop: 'Nhạc Trẻ Việt Nam Thịnh Hành Official MV',
-    lofi: 'Nhạc Lofi Chill Tiếng Việt Nghe Nhẹ Nhàng',
-    remix: 'Nhạc Remix Việt Nam Hot TikTok',
-    usuk: 'Top Hits Pop Songs Official Audio',
-    bolero: 'Nhạc Trữ Tình Bolero Tuyển Chọn Hay Nhất'
+    vpop: 'Nhạc Trẻ Việt Nam Thịnh Hành',
+    lofi: 'Lofi Chill Tiếng Việt',
+    remix: 'Nhạc Remix Việt Nam Thịnh Hành',
+    usuk: 'Top Pop Hits',
+    bolero: 'Nhạc Trữ Tình Bolero Hay Nhất'
   };
   const q = queries[category] || queries.vpop;
+  let studioSongs = [];
   try {
-    return await searchYouTubeInnerTube(q);
-  } catch (_) {
-    return [];
+    const rawStudio = await searchYouTubeMusicInnerTube(q, true);
+    // Filter out long compilations / medleys (> 11 min) on Home trending shelves
+    studioSongs = rawStudio.filter(item => !item.durationSec || item.durationSec <= 660);
+  } catch (_) {}
+
+  if (studioSongs.length >= 8) {
+    return studioSongs;
   }
+
+  let fallback = [];
+  try {
+    const rawWeb = await searchYouTubeInnerTube(`${q} Official`);
+    fallback = rawWeb.filter(item => !item.durationSec || item.durationSec <= 660);
+  } catch (_) {}
+  return mergeDedupTracks(studioSongs, fallback, 24);
 });
 
 ipcMain.handle('player:load-yt', async (_e, videoId) => {
@@ -863,146 +1007,224 @@ ipcMain.handle('player:set-eq', async (_e, eqState) => {
   `).catch(() => {});
 });
 
-ipcMain.handle('lyrics:get', async (_e, track) => {
-  if (!track || !track.title) return { synced: [], plain: '', provider: '' };
-  const videoId = track.videoId || (track.source === 'youtube' ? track.id : '');
-  const parsed = parseSmartTrackQueries(track);
-  let plainFallback = null;
+async function fetchYouLyPlusLyrics(track, parsed, trackDurationSec) {
+  if (!parsed?.songClean) return null;
+  const bases = [
+    'https://lyricsplus.prjktla.my.id/v2/lyrics/get',
+    'https://lyricsplus.binimum.org/v2/lyrics/get'
+  ];
+  const aliases = parsed.artistAliases?.length ? parsed.artistAliases.slice(0, 3) : [parsed.primaryArtist].filter(Boolean);
+  if (aliases.length === 0) aliases.push('');
 
-  if (videoId && !String(videoId).startsWith('local:')) {
-    for (const base of ['https://api-lyrics.simpmusic.org/v1/', 'https://musicfy-yt-music-server.onrender.com/v1/']) {
+  const queryOnce = async (alias, includeDuration) => {
+    const qs = new URLSearchParams({ title: parsed.songClean });
+    if (alias) qs.set('artist', alias);
+    if (track?.albumName && String(track.albumName).trim()) {
+      qs.set('album', String(track.albumName).trim());
+    }
+    if (includeDuration && trackDurationSec > 0) {
+      qs.set('duration', String(Math.round(trackDurationSec)));
+    }
+    for (const base of bases) {
       try {
-        const simp = await httpsRequestJson(`${base}${encodeURIComponent(videoId)}`, {
-          headers: { 'User-Agent': 'SimpMusicLyrics/1.0' }
+        const json = await httpsRequestJson(`${base}?${qs.toString()}`, {
+          headers: { 'User-Agent': 'Mochy (+https://github.com/realidkroo/Mochy-Music)' },
+          timeoutMs: 6000
         });
-        const items = simp && simp.success && Array.isArray(simp.data) ? simp.data : [];
-        if (items.length > 0) {
-          const best = items.find(x => x.syncedLyrics || x.richSyncLyrics) || items[0];
-          const synced = parseLrcText(best.syncedLyrics || best.richSyncLyrics || '');
-          if (synced.length > 0) {
-            return {
-              synced,
-              plain: best.plainLyrics || synced.map(s => s.text).join('\n'),
-              provider: 'SimpMusic',
-              trackName: best.songTitle || parsed.songClean,
-              artistName: best.artistName || parsed.primaryArtist
-            };
-          }
-          if (!plainFallback && best.plainLyrics) {
-            plainFallback = {
-              synced: [],
-              plain: best.plainLyrics,
-              provider: 'SimpMusic',
-              trackName: best.songTitle || parsed.songClean,
-              artistName: best.artistName || parsed.primaryArtist
-            };
-          }
+        const parsedRes = parseYouLyPlusResponse(json, parsed);
+        if (!parsedRes || parsedRes.synced.length === 0) continue;
+
+        const match = isTitleAndArtistMatch(
+          parsedRes.trackName || parsed.songClean,
+          parsedRes.artistName || alias,
+          parsed
+        );
+        if (!match.titleOk) continue;
+        if (aliases[0] && parsedRes.artistName && !match.artistOk) continue;
+
+        // Reject studio lyrics that are significantly LONGER than the playing track;
+        // shorter studio lyrics on a longer MV are kept so SponsorBlock/captions can align the intro.
+        if (trackDurationSec > 0 && parsedRes.durationSec > 0) {
+          if (parsedRes.durationSec - trackDurationSec > 25) continue;
+          if (!parsed.isMusicVideo && trackDurationSec - parsedRes.durationSec > 130) continue;
         }
+        return parsedRes;
       } catch (_) {}
     }
+    return null;
+  };
+
+  for (const alias of aliases) {
+    const tryWithDur = trackDurationSec > 0 && !parsed.isMusicVideo;
+    const hit = await queryOnce(alias, tryWithDur);
+    if (hit) return hit;
+    if (tryWithDur) {
+      const hitNoDur = await queryOnce(alias, false);
+      if (hitNoDur) return hitNoDur;
+    }
   }
+  return null;
+}
 
-  for (const query of parsed.candidates) {
+async function fetchSimpMusicLyrics(videoId, parsed, trackDurationSec) {
+  if (!videoId || String(videoId).startsWith('local:')) return null;
+  try {
+    const simp = await httpsRequestJson(`https://api-lyrics.simpmusic.org/v1/${encodeURIComponent(videoId)}`, {
+      headers: { 'User-Agent': 'SimpMusicLyrics/1.0' },
+      timeoutMs: 5500
+    });
+    const items = simp && simp.success && Array.isArray(simp.data) ? simp.data : [];
+    return filterAndPickSimpMusicItem(items, trackDurationSec, parsed);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchLrcLibLyrics(parsed, trackDurationSec) {
+  const queries = Array.isArray(parsed?.candidates) ? parsed.candidates.slice(0, 4) : [];
+  if (queries.length === 0) return null;
+  const collected = [];
+  for (const query of queries) {
     try {
-      const q = encodeURIComponent(query);
-      const list = await httpsRequestJson(`https://lrclib.net/api/search?q=${q}`);
-      if (!Array.isArray(list) || list.length === 0) continue;
-
-      const withSynced = list.find(item => item && item.syncedLyrics && parseLrcText(item.syncedLyrics).length > 0);
-      if (withSynced) {
-        const synced = parseLrcText(withSynced.syncedLyrics);
-        return {
-          synced,
-          plain: withSynced.plainLyrics || synced.map(s => s.text).join('\n'),
-          provider: 'LRCLIB',
-          trackName: withSynced.trackName || parsed.songClean,
-          artistName: withSynced.artistName || parsed.primaryArtist
-        };
-      }
-
-      if (!plainFallback) {
-        const withPlain = list.find(item => item && item.plainLyrics);
-        if (withPlain) {
-          plainFallback = {
-            synced: [],
-            plain: withPlain.plainLyrics,
-            provider: 'LRCLIB',
-            trackName: withPlain.trackName || parsed.songClean,
-            artistName: withPlain.artistName || parsed.primaryArtist
-          };
+      const list = await httpsRequestJson(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`, {
+        timeoutMs: 6000
+      });
+      if (Array.isArray(list) && list.length > 0) {
+        collected.push(...list);
+        const earlyPick = pickBestLrcLibItem(collected, trackDurationSec, parsed);
+        if (earlyPick && earlyPick.synced.length >= 3) {
+          return earlyPick;
         }
       }
     } catch (_) {}
   }
+  return pickBestLrcLibItem(collected, trackDurationSec, parsed);
+}
 
+async function fetchYouTubeCaptionLyrics(videoId, parsed, trackDurationSec) {
+  if (!videoId || String(videoId).startsWith('local:') || !audioWindow || audioWindow.isDestroyed() || activeYouTubeVideoId !== videoId) {
+    return null;
+  }
   try {
-    const q = encodeURIComponent(`${parsed.songClean} ${parsed.primaryArtist}`.trim());
-    const searchRes = await httpsRequestJson(`https://lyrics.paxsenix.org/apple-music/search?q=${q}`, {
-      headers: { 'User-Agent': `Mochy/${pkg.version || '12.3.3'}` }
-    });
-    if (Array.isArray(searchRes) && searchRes.length > 0 && searchRes[0].id) {
-      const lrcData = await httpsRequestJson(`https://lyrics.paxsenix.org/apple-music/lyrics?id=${encodeURIComponent(searchRes[0].id)}`, {
-        headers: { 'User-Agent': `Mochy/${pkg.version || '12.3.3'}` }
-      });
-      if (lrcData && Array.isArray(lrcData.content) && lrcData.content.length > 0) {
-        const synced = [];
-        for (const line of lrcData.content) {
-          const text = Array.isArray(line.text) ? line.text.map(w => w.text).join(' ').replace(/\s+/g, ' ').trim() : '';
-          if (text && typeof line.timestamp === 'number') {
-            synced.push({ time: line.timestamp / 1000, text });
-          }
-        }
-        if (synced.length > 0) {
-          return {
-            synced,
-            plain: synced.map(s => s.text).join('\n'),
-            provider: 'Apple Music',
-            trackName: searchRes[0].songName || parsed.songClean,
-            artistName: searchRes[0].artistName || parsed.primaryArtist
-          };
-        }
+    const trackMeta = await audioWindow.webContents.executeJavaScript(`
+      (function() {
+        try {
+          const tracks = window.ytInitialPlayerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+          if (!Array.isArray(tracks) || !tracks.length) return null;
+          const manual = tracks.filter(t => t.kind !== 'asr');
+          const pool = manual.length ? manual : tracks;
+          const picked = pool.find(t => t.languageCode === 'vi') || pool.find(t => t.languageCode === 'en') || pool[0];
+          return picked && picked.baseUrl ? { url: picked.baseUrl + '&fmt=json3', isAsr: picked.kind === 'asr' } : null;
+        } catch (_) { return null; }
+      })();
+    `);
+    if (!trackMeta || !trackMeta.url) return null;
+    const capJson = await httpsRequestJson(trackMeta.url, { timeoutMs: 5000 });
+    if (!capJson || !Array.isArray(capJson.events)) return null;
+    const synced = [];
+    for (const ev of capJson.events) {
+      if (!Array.isArray(ev.segs)) continue;
+      const text = ev.segs.map(s => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
+      if (!text || /^\[.*\]$/.test(text)) continue;
+      if (typeof ev.tStartMs === 'number') {
+        synced.push({ time: +(ev.tStartMs / 1000).toFixed(3), text });
       }
     }
-  } catch (_) {}
+    if (synced.length < 3) return null;
+    return {
+      synced,
+      plain: synced.map(s => s.text).join('\n'),
+      provider: 'YouTube CC',
+      hasWordSync: false,
+      isAutoGenerated: !!trackMeta.isAsr,
+      durationSec: trackDurationSec > 0 ? Math.round(trackDurationSec) : Math.round(synced[synced.length - 1].time),
+      trackName: parsed?.songClean || '',
+      artistName: parsed?.primaryArtist || ''
+    };
+  } catch (_) {
+    return null;
+  }
+}
 
-  if (audioWindow && !audioWindow.isDestroyed() && activeYouTubeVideoId) {
+ipcMain.handle('lyrics:get', async (_e, track) => {
+  if (!track || !track.title) return { synced: [], plain: '', provider: '', alternatives: [] };
+  const videoId = String(track.videoId || (track.source === 'youtube' ? track.id : '') || '').trim();
+  const trackDurationSec = Number(track.durationSec) > 0
+    ? Number(track.durationSec)
+    : Math.max(0, durationTextToSeconds(track.durationText));
+  const parsed = parseSmartTrackQueries(track);
+
+  const [youlRes, simpRes, lrcRes, capRes] = await Promise.allSettled([
+    fetchYouLyPlusLyrics(track, parsed, trackDurationSec),
+    fetchSimpMusicLyrics(videoId, parsed, trackDurationSec),
+    fetchLrcLibLyrics(parsed, trackDurationSec),
+    fetchYouTubeCaptionLyrics(videoId, parsed, trackDurationSec)
+  ]);
+
+  const ytCap = capRes.status === 'fulfilled' ? capRes.value : null;
+  let candidates = [
+    youlRes.status === 'fulfilled' ? youlRes.value : null,
+    simpRes.status === 'fulfilled' ? simpRes.value : null,
+    lrcRes.status === 'fulfilled' ? lrcRes.value : null,
+    ytCap
+  ].filter(c => c && ((Array.isArray(c.synced) && c.synced.length > 0) || (c.plain && c.plain.trim())));
+
+  // Deduplicate by provider name
+  const seenProv = new Set();
+  candidates = candidates.filter((c) => {
+    if (seenProv.has(c.provider)) return false;
+    seenProv.add(c.provider);
+    return true;
+  });
+
+  if (candidates.length === 0) {
+    return { synced: [], plain: '', provider: '', alternatives: [] };
+  }
+
+  // Align studio-timed lyrics onto Official Music Videos using CaptionAnchors + SponsorBlock music_offtopic
+  const needsMvAlignment = videoId &&
+    !videoId.startsWith('local:') &&
+    candidates.some((c) => c.provider !== 'YouTube CC' && c.synced.length >= 3 &&
+      ((trackDurationSec > 0 && c.durationSec > 0 && trackDurationSec - c.durationSec >= 10) || (c.durationSec <= 0 && parsed.isMusicVideo)));
+
+  let sponsorSegments = [];
+  if (needsMvAlignment) {
     try {
-      const ytCapUrl = await audioWindow.webContents.executeJavaScript(`
-        (function() {
-          try {
-            const tracks = window.ytInitialPlayerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-            if (!Array.isArray(tracks) || !tracks.length) return null;
-            const vi = tracks.find(t => t.languageCode === 'vi') || tracks[0];
-            return vi && vi.baseUrl ? (vi.baseUrl + '&fmt=json3') : null;
-          } catch (_) { return null; }
-        })();
-      `);
-      if (ytCapUrl) {
-        const capJson = await httpsRequestJson(ytCapUrl);
-        if (capJson && Array.isArray(capJson.events)) {
-          const synced = [];
-          for (const ev of capJson.events) {
-            if (!Array.isArray(ev.segs)) continue;
-            const text = ev.segs.map(s => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
-            if (text && typeof ev.tStartMs === 'number') {
-              synced.push({ time: ev.tStartMs / 1000, text });
-            }
-          }
-          if (synced.length >= 3) {
-            return {
-              synced,
-              plain: synced.map(s => s.text).join('\n'),
-              provider: 'YouTube CC',
-              trackName: parsed.songClean,
-              artistName: parsed.primaryArtist
-            };
-          }
-        }
-      }
+      const sbUrl = `https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=${encodeURIComponent('["music_offtopic","intro","outro"]')}`;
+      const sbData = await httpsRequestJson(sbUrl, { timeoutMs: 3500 });
+      if (Array.isArray(sbData)) sponsorSegments = sbData;
     } catch (_) {}
   }
 
-  return plainFallback || { synced: [], plain: '', provider: '' };
+  candidates = candidates.map((cand) => {
+    if (cand.provider === 'YouTube CC' || cand.synced.length < 3) return cand;
+    const offsetSec = computeMvIntroOffsetSec({
+      trackDurationSec,
+      lyricsDurationSec: cand.durationSec,
+      isMusicVideo: parsed.isMusicVideo,
+      sponsorSegments,
+      captionCues: ytCap?.synced || [],
+      syncedLines: cand.synced
+    });
+    return Math.abs(offsetSec) >= 0.5 ? shiftSyncedLyrics(cand, offsetSec) : cand;
+  });
+
+  const providerRank = (cand) => {
+    if (!cand.synced || cand.synced.length === 0) return 100;
+    if (cand.provider === 'YouLyPlus') return cand.hasWordSync ? 0 : 1;
+    if (cand.provider === 'SimpMusic') return 2;
+    if (cand.provider === 'LRCLIB') return 3;
+    if (cand.provider === 'YouTube CC') return cand.isAutoGenerated ? 9 : 5;
+    return 6;
+  };
+  candidates.sort((a, b) => providerRank(a) - providerRank(b));
+
+  const alternatives = candidates.slice(0, 4).map(({ ...c }) => c);
+  const best = alternatives[0];
+  return {
+    ...best,
+    alternatives
+  };
 });
 
 ipcMain.handle('lyrics:translate', async (_e, lines) => {
@@ -1277,17 +1499,17 @@ ipcMain.handle('ota:check', async () => {
       return { status: 'error', message: 'Không đọc được danh sách bản phát hành trên GitHub' };
     }
 
-    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.3');
+    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.4');
     if (!picked) {
       return {
         status: 'upToDate',
-        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1303'})`
+        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1304'})`
       };
     }
 
     return {
       status: 'available',
-      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1303'})`,
+      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1304'})`,
       latestVersion: picked.latestVersion,
       title: picked.newest.name || picked.newest.tag_name,
       tag: picked.newest.tag_name,

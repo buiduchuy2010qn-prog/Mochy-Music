@@ -56,7 +56,7 @@
   const lastPlayback = storage.get('mochy_last_playback_v1', null);
 
   const state = {
-    appInfo: { version: '12.3.3', buildNumber: '1303', otaRepoUrl: 'https://github.com/buiduchuy2010qn-prog/Mochy-Music' },
+    appInfo: { version: '12.3.4', buildNumber: '1304', otaRepoUrl: 'https://github.com/buiduchuy2010qn-prog/Mochy-Music' },
     activeTab: 'home',
     settingsOpen: false,
     settingsSubtab: 'customisation',
@@ -85,7 +85,10 @@
     duration: 0,
     searchResultsRaw: [],
     searchFilter: 'all',
-    lyrics: { synced: [], plain: '', provider: 'LRCLIB' },
+    lyrics: { synced: [], plain: '', provider: 'YouLyPlus', hasWordSync: false, autoOffsetSec: 0 },
+    lyricsAlternatives: [],
+    lyricsAltIndex: 0,
+    lyricsCheckedWithDuration: false,
     likedTracks: storage.get('mochy_liked_v2', []),
     libraryTracks: storage.get('mochy_library_v2', []),
     localTracks: storage.get('mochy_local_v2', []),
@@ -127,6 +130,8 @@
   let lastSyncedTrayMetaKey = '';
   let localEqNodes = null;
   let dialogResolve = null;
+  let lyricsRequestSeq = 0;
+  let lastPlayerStateAtMs = 0;
 
   // ==================== HELPERS ====================
   function showToast(msg) {
@@ -272,7 +277,14 @@
 
   api.onWindowState((st) => {
     const isMax = !!st?.isMaximized;
-    document.body.classList.toggle('window-maximized', isMax);
+    const isFull = !!st?.isFullScreen;
+    document.body.classList.toggle('window-maximized', isMax && !isFull);
+    const ins = (isMax && !isFull && st?.maxInsets) ? st.maxInsets : { top: 0, right: 0, bottom: 0, left: 0 };
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--win-inset-top', `${ins.top || 0}px`);
+    rootStyle.setProperty('--win-inset-right', `${ins.right || 0}px`);
+    rootStyle.setProperty('--win-inset-bottom', `${ins.bottom || 0}px`);
+    rootStyle.setProperty('--win-inset-left', `${ins.left || 0}px`);
     const useEl = document.getElementById('svg-win-max-use');
     if (useEl) useEl.setAttribute('href', isMax ? '#svg-win-restore' : '#svg-win-max');
     const maxBtn = document.getElementById('btn-win-max');
@@ -853,7 +865,7 @@
     let items = [...state.searchResultsRaw];
 
     if (state.searchFilter === 'videos') {
-      const vids = items.filter(t => /mv|official\s*video|visualizer|live/i.test(t.title || ''));
+      const vids = items.filter(t => t.isVideo === true || /mv|official\s*(?:music\s*)?video|visualizer|live/i.test(t.title || ''));
       if (vids.length) items = vids;
     } else if (state.searchFilter === 'artists' && displayQuery) {
       const qLower = displayQuery.toLowerCase();
@@ -861,8 +873,9 @@
       if (matched.length) items = matched;
     } else if (state.searchFilter === 'songs') {
       const songsOnly = items.filter(t => {
+        if (t.isVideo === false) return true;
         const len = String(t.durationText || '');
-        return len.split(':').length <= 2 && !/mv|official\s*video/i.test(t.title || '');
+        return len.split(':').length <= 2 && !/mv|official\s*(?:music\s*)?video/i.test(t.title || '');
       });
       if (songsOnly.length) items = songsOnly;
     }
@@ -2004,6 +2017,9 @@
     state.duration = 0;
     state.lyricsOffsetSec = 0;
     state.translatedLines = [];
+    state.lyricsCheckedWithDuration = false;
+    state.lyricsAlternatives = [];
+    state.lyricsAltIndex = 0;
 
     savePlaybackSession();
     updatePlayerUI();
@@ -2234,13 +2250,23 @@
     renderQueueList();
   });
 
+  function parseClientDurationSec(track, overrideDurationSec = 0) {
+    if (Number(overrideDurationSec) > 0) return Math.round(Number(overrideDurationSec));
+    if (Number(track?.durationSec) > 0) return Math.round(Number(track.durationSec));
+    const s = String(track?.durationText || '').trim();
+    if (!/^\d+(?::\d+){1,2}$/.test(s)) return 0;
+    const p = s.split(':').map(n => parseInt(n, 10));
+    return p.length === 2 ? (p[0] * 60 + p[1]) : (p[0] * 3600 + p[1] * 60 + p[2]);
+  }
+
   function renderLyricsIntoContainer(box, showInterludeDots) {
     if (!box) return;
     if (state.lyrics.synced && state.lyrics.synced.length) {
       box.innerHTML = '';
       if (showInterludeDots && state.lyrics.synced[0].time > 4) {
         const dots = document.createElement('div');
-        dots.className = 'lyric-line interlude-line active';
+        const beforeFirstLine = (state.currentTime + state.lyricsOffsetSec) < state.lyrics.synced[0].time;
+        dots.className = `lyric-line interlude-line${beforeFirstLine ? ' active' : ''}`;
         dots.dataset.idx = '-1';
         dots.innerHTML = '<span class="lyric-interlude-dots"><i></i><i></i><i></i></span>';
         dots.addEventListener('click', () => seekToSeconds(0));
@@ -2252,10 +2278,20 @@
         div.className = 'lyric-line';
         div.dataset.idx = idx;
         const transText = state.lyricsTranslated && state.translatedLines[idx] ? state.translatedLines[idx] : '';
-        div.innerHTML = `
-          <span>${escapeHtml(line.text)}</span>
-          ${transText ? `<span class="lyric-translation">${escapeHtml(transText)}</span>` : ''}
-        `;
+        if (Array.isArray(line.words) && line.words.length > 0) {
+          const wordsHtml = line.words.map((w) =>
+            `<span class="lyric-word" data-start="${w.time}" data-end="${w.endTime}">${escapeHtml(w.text)}</span>`
+          ).join('');
+          div.innerHTML = `
+            <span class="lyric-words">${wordsHtml}</span>
+            ${transText ? `<span class="lyric-translation">${escapeHtml(transText)}</span>` : ''}
+          `;
+        } else {
+          div.innerHTML = `
+            <span>${escapeHtml(line.text)}</span>
+            ${transText ? `<span class="lyric-translation">${escapeHtml(transText)}</span>` : ''}
+          `;
+        }
         div.addEventListener('click', () => {
           seekToSeconds(Math.max(0, line.time - state.lyricsOffsetSec));
         });
@@ -2276,8 +2312,17 @@
         box.appendChild(div);
       });
     } else {
-      box.innerHTML = '<div class="lyrics-placeholder">Chưa tìm thấy lời bài hát cho bài hát này.</div>';
+      box.innerHTML = '<div class="lyrics-placeholder">Chưa tìm thấy lời bài hát khớp với bài hát này.</div>';
     }
+  }
+
+  function formatLyricsBadgeLabel(lyricsObj) {
+    const prov = lyricsObj?.provider || 'YouLyPlus';
+    const shift = Number(lyricsObj?.autoOffsetSec || 0);
+    if (Math.abs(shift) >= 1) {
+      return `${prov} • MV ${shift > 0 ? '+' : ''}${Math.round(shift)}s`;
+    }
+    return prov;
   }
 
   function renderLyricsLines() {
@@ -2286,10 +2331,19 @@
     const ticker = document.getElementById('mini-lyrics-ticker-text');
     const badge = document.getElementById('lyrics-status-badge');
     const sideBadge = document.getElementById('side-lyrics-badge');
-    const prov = state.lyrics.provider || 'LRCLIB';
+    const badgeLabel = formatLyricsBadgeLabel(state.lyrics);
+    const tip = state.lyricsAlternatives.length > 1
+      ? `Nhấn để đổi nguồn lời (${state.lyricsAlternatives.map(x => x.provider).join(' / ')})`
+      : 'Nhấn để tải lại lời bài hát';
 
-    if (badge) badge.textContent = prov;
-    if (sideBadge) sideBadge.textContent = prov;
+    if (badge) {
+      badge.textContent = badgeLabel;
+      badge.title = tip;
+    }
+    if (sideBadge) {
+      sideBadge.textContent = badgeLabel;
+      sideBadge.title = tip;
+    }
 
     renderLyricsIntoContainer(mainBox, true);
     renderLyricsIntoContainer(sideBox, false);
@@ -2306,26 +2360,66 @@
     }
   }
 
-  async function loadLyricsForTrack(track) {
+  async function loadLyricsForTrack(track, overrideDurationSec = 0) {
+    if (!track) return;
+    const seq = ++lyricsRequestSeq;
     const mainBox = document.getElementById('lyrics-scroll-box');
     const sideBox = document.getElementById('side-lyrics-box');
     const ticker = document.getElementById('mini-lyrics-ticker-text');
     const loadingHtml = '<div class="lyrics-placeholder">Đang tìm &amp; đồng bộ lời bài hát...</div>';
-    if (mainBox) mainBox.innerHTML = loadingHtml;
-    if (sideBox) sideBox.innerHTML = loadingHtml;
-    if (ticker) ticker.textContent = 'Đang đồng bộ lời bài hát...';
-    state.lyrics = { synced: [], plain: '', provider: 'LRCLIB' };
+    if (!overrideDurationSec) {
+      if (mainBox) mainBox.innerHTML = loadingHtml;
+      if (sideBox) sideBox.innerHTML = loadingHtml;
+      if (ticker) ticker.textContent = 'Đang đồng bộ lời bài hát...';
+      state.lyrics = { synced: [], plain: '', provider: 'YouLyPlus', hasWordSync: false, autoOffsetSec: 0 };
+      state.lyricsAlternatives = [];
+      state.lyricsAltIndex = 0;
+    }
 
-    const res = await api.getLyrics(track);
-    if (state.currentTrack && state.currentTrack.id !== track.id) return;
-    state.lyrics = res || { synced: [], plain: '', provider: 'LRCLIB' };
+    const knownDurSec = parseClientDurationSec(track, overrideDurationSec);
+    state.lyricsCheckedWithDuration = knownDurSec > 0;
+    const payloadTrack = knownDurSec > 0 ? { ...track, durationSec: knownDurSec } : track;
+
+    const res = await api.getLyrics(payloadTrack);
+    if (seq !== lyricsRequestSeq || (state.currentTrack && state.currentTrack.id !== track.id)) return;
+
+    const alts = Array.isArray(res?.alternatives) && res.alternatives.length
+      ? res.alternatives
+      : (res && ((res.synced && res.synced.length) || res.plain) ? [res] : []);
+    state.lyricsAlternatives = alts;
+    state.lyricsAltIndex = 0;
+    state.lyrics = alts[0] || { synced: [], plain: '', provider: 'YouLyPlus', hasWordSync: false, autoOffsetSec: 0 };
 
     if (state.lyricsTranslated) {
       await translateCurrentLyrics();
     } else {
       renderLyricsLines();
     }
+    syncActiveLyric(state.currentTime);
   }
+
+  async function cycleLyricsProvider() {
+    if (!state.currentTrack) return;
+    if (state.lyricsAlternatives.length > 1) {
+      state.lyricsAltIndex = (state.lyricsAltIndex + 1) % state.lyricsAlternatives.length;
+      const picked = state.lyricsAlternatives[state.lyricsAltIndex];
+      state.lyrics = picked;
+      state.translatedLines = [];
+      if (state.lyricsTranslated) {
+        await translateCurrentLyrics();
+      } else {
+        renderLyricsLines();
+      }
+      syncActiveLyric(state.currentTime);
+      showToast(`Nguồn lời: ${picked.provider}${picked.hasWordSync ? ' (Karaoke từng chữ)' : ''}`);
+    } else {
+      showToast('Đang tìm lại lời bài hát...');
+      await loadLyricsForTrack(state.currentTrack, state.duration);
+    }
+  }
+
+  document.getElementById('lyrics-status-badge')?.addEventListener('click', cycleLyricsProvider);
+  document.getElementById('side-lyrics-badge')?.addEventListener('click', cycleLyricsProvider);
 
   async function translateCurrentLyrics() {
     const rawLines = state.lyrics.synced?.length
@@ -2363,6 +2457,24 @@
   document.getElementById('btn-side-lyrics-minus')?.addEventListener('click', () => adjustLyricsOffset(-0.5));
   document.getElementById('btn-side-lyrics-plus')?.addEventListener('click', () => adjustLyricsOffset(0.5));
 
+  function updateWordHighlight(lineEl, effectiveTime) {
+    const words = lineEl.querySelectorAll('.lyric-word');
+    if (!words.length) return;
+    words.forEach((w) => {
+      const start = Number(w.dataset.start);
+      const end = Number(w.dataset.end);
+      const isSung = effectiveTime >= end;
+      const isSinging = effectiveTime >= start && effectiveTime < end;
+      w.classList.toggle('sung', isSung);
+      w.classList.toggle('singing', isSinging);
+    });
+  }
+
+  function clearWordHighlight(lineEl) {
+    const words = lineEl.querySelectorAll('.lyric-word.sung, .lyric-word.singing');
+    words.forEach((w) => w.classList.remove('sung', 'singing'));
+  }
+
   function syncActiveLyric(currentTime) {
     const synced = state.lyrics.synced;
     if (!synced || !synced.length) return;
@@ -2387,21 +2499,37 @@
       lines.forEach((el) => {
         const idx = Number(el.dataset.idx);
         const isAct = idx === activeIdx;
-        if (isAct && !el.classList.contains('active')) {
-          el.classList.add('active');
-          if (isVisible) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else if (!isAct) {
+        if (isAct) {
+          if (!el.classList.contains('active')) {
+            el.classList.add('active');
+            if (isVisible && idx >= 0) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          if (idx >= 0) updateWordHighlight(el, effectiveTime);
+        } else if (el.classList.contains('active')) {
           el.classList.remove('active');
+          clearWordHighlight(el);
         }
       });
     });
   }
 
+  // Smooth ~10Hz word karaoke interpolation while player sheet or lyrics side panel is visible
+  setInterval(() => {
+    if (!state.isPlaying || !state.lyrics?.hasWordSync || !lastPlayerStateAtMs) return;
+    const sheetOpen = document.getElementById('mochy-player-sheet')?.style.display !== 'none';
+    const sideOpen = state.sidePanelMode === 'lyrics';
+    if (!sheetOpen && !sideOpen) return;
+    const dt = Math.min(0.45, Math.max(0, (performance.now() - lastPlayerStateAtMs) / 1000)) * state.playbackSpeed;
+    syncActiveLyric(state.currentTime + dt);
+  }, 100);
+
   function seekToSeconds(sec) {
     if (!state.currentTrack) return;
     const target = Math.max(0, Number(sec) || 0);
     state.currentTime = target;
+    lastPlayerStateAtMs = performance.now();
     updateProgressBars();
+    syncActiveLyric(target);
     if (state.currentTrack.source === 'local') {
       localAudio.currentTime = target;
     } else {
@@ -2416,6 +2544,12 @@
     state.currentTime = st.currentTime || 0;
     state.duration = st.duration || 0;
     state.isPlaying = !st.paused;
+    lastPlayerStateAtMs = performance.now();
+
+    if (!state.lyricsCheckedWithDuration && st.duration > 0) {
+      state.currentTrack.durationSec = Math.round(st.duration);
+      loadLyricsForTrack(state.currentTrack, st.duration);
+    }
 
     if (wasPlaying !== state.isPlaying) {
       updatePlayerUI();
@@ -2433,6 +2567,11 @@
     if (!state.currentTrack || state.currentTrack.source !== 'local') return;
     state.currentTime = localAudio.currentTime || 0;
     state.duration = isFinite(localAudio.duration) ? localAudio.duration : 0;
+    lastPlayerStateAtMs = performance.now();
+    if (!state.lyricsCheckedWithDuration && state.duration > 0) {
+      state.currentTrack.durationSec = Math.round(state.duration);
+      loadLyricsForTrack(state.currentTrack, state.duration);
+    }
     updateProgressBars();
     syncActiveLyric(state.currentTime);
   });

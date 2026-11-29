@@ -131,6 +131,7 @@ button:disabled {
   position: relative;
   width: 100vw;
   height: 100vh;
+  padding: var(--win-inset-top, 0px) var(--win-inset-right, 0px) var(--win-inset-bottom, 0px) var(--win-inset-left, 0px);
   background: var(--bg-black);
   display: flex;
   flex-direction: column;
@@ -2539,7 +2540,7 @@ body.floating-layout .desktop-playerbar {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 14px;
+  bottom: calc(14px + var(--win-inset-bottom, 0px));
   z-index: 50;
   display: none;
   flex-direction: column;
@@ -2720,10 +2721,10 @@ body.blur-enabled .mochy-nav-pill {
 /* ==================== EXPANDABLE FULL-SCREEN PLAYER SHEET ==================== */
 .mochy-player-sheet {
   position: fixed;
-  top: var(--titlebar-h);
-  left: 0;
-  right: 0;
-  bottom: 0;
+  top: calc(var(--titlebar-h) + var(--win-inset-top, 0px));
+  left: var(--win-inset-left, 0px);
+  right: var(--win-inset-right, 0px);
+  bottom: var(--win-inset-bottom, 0px);
   z-index: 80;
   background: #08080A;
   display: flex;
@@ -3134,10 +3135,18 @@ body.blur-enabled .mochy-nav-pill {
 .lyrics-badge {
   font-family: var(--font-mono);
   font-size: 11px;
+  font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: #FFFFFF;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.lyrics-badge:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 .lyrics-scroll-box {
@@ -3170,6 +3179,25 @@ body.component-blur-enabled .lyric-line:not(.active) {
   text-shadow: 0 0 24px rgba(255, 255, 255, 0.28);
 }
 
+.lyric-line:not(.active) .lyric-word {
+  color: inherit;
+}
+
+.lyric-line.active .lyric-word {
+  color: rgba(255, 255, 255, 0.42);
+  transition: color 0.12s ease, text-shadow 0.12s ease;
+}
+
+.lyric-line.active .lyric-word.sung {
+  color: #FFFFFF;
+  text-shadow: 0 0 20px rgba(255, 255, 255, 0.28);
+}
+
+.lyric-line.active .lyric-word.singing {
+  color: #FFFFFF;
+  text-shadow: 0 0 24px rgba(255, 255, 255, 0.45);
+}
+
 .lyric-translation {
   display: block;
   font-size: 13.5px;
@@ -3188,11 +3216,16 @@ body.component-blur-enabled .lyric-line:not(.active) {
   height: 9px;
   border-radius: 50%;
   background: #FFFFFF;
+  opacity: 0.16;
+  transform: scale(0.8);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.lyric-line.interlude-line.active .lyric-interlude-dots i {
   opacity: 0.4;
   animation: dotPulse 1.4s infinite ease-in-out;
 }
-.lyric-interlude-dots i:nth-child(2) { animation-delay: 0.2s; }
-.lyric-interlude-dots i:nth-child(3) { animation-delay: 0.4s; }
+.lyric-line.interlude-line.active .lyric-interlude-dots i:nth-child(2) { animation-delay: 0.2s; }
+.lyric-line.interlude-line.active .lyric-interlude-dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes dotPulse {
   0%, 100% { opacity: 0.28; transform: scale(0.85); }
   50% { opacity: 1; transform: scale(1.18); }
@@ -3209,10 +3242,10 @@ body.component-blur-enabled .lyric-line:not(.active) {
 /* ==================== MODAL SHEETS, DIALOG, STATS, CONTEXT MENU & DROP OVERLAY ==================== */
 .apk-sheet-overlay {
   position: fixed;
-  top: var(--titlebar-h);
-  left: 0;
-  right: 0;
-  bottom: 0;
+  top: calc(var(--titlebar-h) + var(--win-inset-top, 0px));
+  left: var(--win-inset-left, 0px);
+  right: var(--win-inset-right, 0px);
+  bottom: var(--win-inset-bottom, 0px);
   z-index: 100;
   background: rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(14px);
@@ -3544,10 +3577,10 @@ body.component-blur-enabled .lyric-line:not(.active) {
 /* Drag & Drop File Overlay */
 .mochy-drop-overlay {
   position: fixed;
-  top: var(--titlebar-h);
-  left: 0;
-  right: 0;
-  bottom: 0;
+  top: calc(var(--titlebar-h) + var(--win-inset-top, 0px));
+  left: var(--win-inset-left, 0px);
+  right: var(--win-inset-right, 0px);
+  bottom: var(--win-inset-bottom, 0px);
   z-index: 150;
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(18px);
@@ -3585,7 +3618,7 @@ body.component-blur-enabled .lyric-line:not(.active) {
 /* Native Toast */
 .mochy-toast {
   position: fixed;
-  top: 52px;
+  top: calc(52px + var(--win-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(-16px);
   background: #FFFFFF;
