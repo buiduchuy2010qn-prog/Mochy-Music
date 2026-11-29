@@ -48,6 +48,8 @@
 
 :root {
   --bg-black: #000000;
+  --sidebar-bg: #070708;
+  --playerbar-bg: #0B0B0D;
   --page-card: #0F0F0F;
   --tile-grey: #141416;
   --field-grey: #1C1C1E;
@@ -55,12 +57,13 @@
   --capsule-grey: #4D4D4D;
   --text-white: #FFFFFF;
   --text-sub: #B3B3B3;
-  --text-muted: #78787E;
-  --hairline: rgba(255, 255, 255, 0.09);
+  --text-muted: #8A8A90;
+  --hairline: rgba(255, 255, 255, 0.08);
   --glass-border: rgba(255, 255, 255, 0.12);
   --mochy-blur-px: 28px;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --titlebar-h: 38px;
+  --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-mono: 'Inter', 'Segoe UI', monospace;
 }
 
 * {
@@ -89,20 +92,35 @@ button, input {
   background: none;
 }
 
+input {
+  user-select: text;
+}
+
 button {
   cursor: pointer;
 }
 
-/* Custom Scrollbar */
+button:disabled {
+  opacity: 0.32;
+  cursor: default;
+  pointer-events: none;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 2px;
+}
+
+/* Subtle Windows Dark Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -113,81 +131,159 @@ button {
   position: relative;
   width: 100vw;
   height: 100vh;
-  background: #000000;
+  background: var(--bg-black);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease;
 }
 
-/* ==================== TOP PROGRESSIVE GLASS BAR ==================== */
-.mochy-top-glass {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 40;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.88) 0%,
-    rgba(0, 0, 0, 0.62) 68%,
-    rgba(0, 0, 0, 0) 100%
-  );
-  transition: backdrop-filter 0.25s ease, background 0.25s ease;
+body:not(.window-maximized) .mochy-app {
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
-  backdrop-filter: blur(var(--mochy-blur-px)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--mochy-blur-px)) saturate(180%);
-  mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
-}
-
+/* ==================== NATIVE WINDOWS 11 FRAMELESS TITLEBAR ==================== */
 .window-titlebar {
-  height: 34px;
+  position: relative;
+  z-index: 120;
+  height: var(--titlebar-h);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px 0 18px;
+  gap: 12px;
+  padding: 0 0 0 10px;
+  background: #060607;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   -webkit-app-region: drag;
+}
+
+.window-titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.titlebar-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  -webkit-app-region: no-drag;
+}
+
+.win-tool-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.win-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+}
+.win-tool-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 .window-titlebar-drag {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
 }
 
 .window-mini-mark {
-  width: 14px;
-  height: 14px;
-  color: rgba(255, 255, 255, 0.72);
+  width: 15px;
+  height: 15px;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.window-titlebar-center {
+  flex: 1;
+  max-width: 420px;
+  display: flex;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-search-trigger {
+  width: 100%;
+  height: 27px;
+  padding: 0 10px 0 12px;
+  border-radius: 999px;
+  background: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.titlebar-search-trigger:hover {
+  background: #1C1C1F;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}
+.titlebar-search-trigger svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.titlebar-search-trigger span {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mochy-kbd {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
 }
 
 .window-controls {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  height: 100%;
   -webkit-app-region: no-drag;
 }
 
 .win-btn {
-  width: 32px;
-  height: 24px;
-  border-radius: 7px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.65);
+  width: 46px;
+  height: 100%;
+  border-radius: 0;
+  color: rgba(255, 255, 255, 0.78);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.win-btn svg {
+  width: 10px;
+  height: 10px;
 }
 .win-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
   color: #FFFFFF;
 }
 .win-btn.win-close:hover {
@@ -195,11 +291,299 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   color: #FFFFFF;
 }
 
+/* ==================== 3-PANE DESKTOP SHELL ==================== */
+.desktop-shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* LEFT SIDEBAR */
+.mochy-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px 10px 10px;
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+body.floating-layout .mochy-sidebar {
+  display: none;
+}
+
+.sidebar-primary-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sidebar-nav-item,
+.sidebar-quick-item,
+.sidebar-playlist-row {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.sidebar-nav-item:hover,
+.sidebar-quick-item:hover,
+.sidebar-playlist-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #FFFFFF;
+}
+.sidebar-nav-item.active,
+.sidebar-playlist-row.active {
+  background: rgba(255, 255, 255, 0.13);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.sidebar-nav-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sidebar-nav-icon svg,
+.sidebar-quick-item svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.sidebar-nav-item .icon-filled {
+  display: none;
+}
+.sidebar-nav-item.active .icon-outline {
+  display: none;
+}
+.sidebar-nav-item.active .icon-filled {
+  display: block;
+}
+
+.sidebar-nav-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-count-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #141416;
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.sidebar-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  margin: 10px 4px;
+}
+
+.sidebar-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px 4px 10px;
+}
+
+.sidebar-section-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+  padding: 2px 10px 6px 10px;
+}
+.sidebar-section-head .sidebar-section-label {
+  padding: 0;
+}
+
+.sidebar-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sidebar-mini-action {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.68);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sidebar-mini-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+.sidebar-mini-action svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sidebar-playlists-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-pl-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #1C1C1E;
+  flex-shrink: 0;
+}
+
+.sidebar-empty-note {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.sidebar-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sidebar-profile-btn {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+.sidebar-profile-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.sidebar-profile-btn img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.sidebar-profile-meta {
+  min-width: 0;
+  flex: 1;
+}
+.sidebar-profile-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-profile-ver {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Collapsed sidebar icon rail */
+body.sidebar-collapsed .mochy-sidebar {
+  width: 72px;
+  padding: 12px 8px 10px 8px;
+}
+body.sidebar-collapsed .mochy-sidebar .sidebar-nav-label,
+body.sidebar-collapsed .mochy-sidebar .sidebar-count-pill,
+body.sidebar-collapsed .mochy-sidebar .sidebar-section-label,
+body.sidebar-collapsed .mochy-sidebar .sidebar-section-actions,
+body.sidebar-collapsed .mochy-sidebar .sidebar-playlists-list,
+body.sidebar-collapsed .mochy-sidebar .sidebar-empty-note,
+body.sidebar-collapsed .mochy-sidebar .sidebar-profile-meta {
+  display: none;
+}
+body.sidebar-collapsed .mochy-sidebar .sidebar-nav-item,
+body.sidebar-collapsed .mochy-sidebar .sidebar-quick-item,
+body.sidebar-collapsed .mochy-sidebar .sidebar-profile-btn {
+  justify-content: center;
+  padding: 0;
+}
+
+@media (max-width: 1040px) {
+  body.desktop-layout .mochy-sidebar {
+    width: 72px;
+    padding: 12px 8px 10px 8px;
+  }
+  body.desktop-layout .mochy-sidebar .sidebar-nav-label,
+  body.desktop-layout .mochy-sidebar .sidebar-count-pill,
+  body.desktop-layout .mochy-sidebar .sidebar-section-label,
+  body.desktop-layout .mochy-sidebar .sidebar-section-actions,
+  body.desktop-layout .mochy-sidebar .sidebar-playlists-list,
+  body.desktop-layout .mochy-sidebar .sidebar-empty-note,
+  body.desktop-layout .mochy-sidebar .sidebar-profile-meta {
+    display: none;
+  }
+  body.desktop-layout .mochy-sidebar .sidebar-nav-item,
+  body.desktop-layout .mochy-sidebar .sidebar-quick-item,
+  body.desktop-layout .mochy-sidebar .sidebar-profile-btn {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+/* ==================== VIEWPORT & HEADERS ==================== */
+.mochy-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 18px 0 36px 0;
+  scroll-behavior: smooth;
+}
+
+.mochy-viewport.profile-mode {
+  padding-top: 0;
+}
+
+body.floating-layout .mochy-viewport {
+  padding-bottom: 186px;
+}
+
 .apk-header-row {
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 0 auto;
   width: 100%;
-  padding: 6px 36px 18px 36px;
+  padding: 2px 32px 18px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -212,13 +596,13 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 
 .apk-header-mark {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   color: #FFFFFF;
 }
 
 .apk-page-title {
-  font-size: 36px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.04em;
   color: #FFFFFF;
@@ -226,8 +610,8 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 
 .header-avatar-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   overflow: hidden;
   border: 1.5px solid rgba(255, 255, 255, 0.16);
@@ -242,43 +626,326 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   object-fit: cover;
 }
 
-/* ==================== MAIN VIEWPORT & CONTAINERS ==================== */
-.mochy-viewport {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-top: 102px;
-  padding-bottom: 196px;
-  scroll-behavior: smooth;
-}
-
-.mochy-viewport.profile-mode {
-  padding-top: 34px;
-}
-
 .tab-screen {
   display: none;
-  animation: fadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fadeSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tab-screen.active {
   display: block;
 }
 
 @keyframes fadeSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .apk-container {
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 0 36px;
+  padding: 0 32px;
+}
+
+/* ==================== RIGHT DOCKED LYRICS / QUEUE SIDE PANEL ==================== */
+.desktop-side-panel {
+  width: 340px;
+  flex-shrink: 0;
+  background: #0A0A0C;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.side-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.side-panel-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.side-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.desktop-side-panel .lyric-line {
+  font-size: 16.5px;
+  line-height: 1.38;
+}
+
+.queue-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--page-card);
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.14s ease;
+}
+.queue-mini-row:hover {
+  background: var(--tile-grey);
+}
+.queue-mini-row.current {
+  background: #1C1C1E;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.queue-mini-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.queue-mini-left img {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.queue-mini-remove {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.queue-mini-remove:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+/* ==================== PERSISTENT WINDOWS DOCKED BOTTOM PLAYER BAR ==================== */
+.desktop-playerbar {
+  height: 86px;
+  flex-shrink: 0;
+  background: var(--playerbar-bg);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 18px;
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(320px, 1.35fr) minmax(230px, 1fr);
+  align-items: center;
+  gap: 16px;
+  z-index: 60;
+}
+
+body.blur-enabled .desktop-playerbar {
+  background: rgba(12, 12, 14, 0.86);
+  backdrop-filter: blur(var(--mochy-blur-px)) saturate(160%);
+}
+
+body.floating-layout .desktop-playerbar {
+  display: none;
+}
+
+.desktop-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.desktop-bar-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+  padding: 4px 6px 4px 4px;
+  border-radius: 14px;
+  transition: background 0.15s ease;
+}
+.desktop-bar-track:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.desktop-bar-cover-wrap {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1C1C1E;
+  flex-shrink: 0;
+}
+.desktop-bar-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.desktop-bar-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.desktop-bar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.desktop-bar-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desktop-bar-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.desktop-bar-artist {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-sub);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desktop-bar-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.desktop-bar-transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bar-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.74);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+.bar-icon-btn.small {
+  width: 30px;
+  height: 30px;
+}
+.bar-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+}
+.bar-icon-btn.active {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.15);
+}
+.bar-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.bar-icon-btn.small svg {
+  width: 16px;
+  height: 16px;
+}
+
+.bar-play-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #000000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bar-play-circle:hover {
+  transform: scale(1.07);
+}
+.bar-play-circle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.desktop-bar-scrubber {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.desktop-bar-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 34px;
+  text-align: center;
+}
+
+.desktop-bar-progress-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 14px;
+}
+.desktop-bar-progress-wrap .player-hidden-range {
+  top: -2px;
+}
+
+.desktop-bar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.desktop-bar-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desktop-vol-slider {
+  width: 88px;
 }
 
 /* ==================== PILL BARS & SEGMENTED CONTROLS ==================== */
@@ -310,7 +977,6 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   font-weight: 700;
 }
 
-/* Segmented Bar like Library screenshot (#141416 container) */
 .apk-segmented-bar {
   display: inline-flex;
   align-items: center;
@@ -324,7 +990,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 
 .apk-seg-pill {
-  padding: 9px 20px;
+  padding: 9px 18px;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 600;
@@ -347,6 +1013,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
 }
 
@@ -360,7 +1027,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 
 .apk-section-title {
-  font-size: 24px;
+  font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: #FFFFFF;
@@ -368,7 +1035,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 
 .apk-capsule-btn,
 .apk-capsule-pill {
-  padding: 10px 22px;
+  padding: 10px 20px;
   border-radius: 999px;
   background: var(--capsule-grey);
   color: #FFFFFF;
@@ -384,7 +1051,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 
 .apk-white-btn {
-  padding: 13px 24px;
+  padding: 12px 24px;
   border-radius: 999px;
   background: #FFFFFF;
   color: #000000;
@@ -401,7 +1068,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 /* ==================== HOME QUICK PICKS & TRENDING CARDS ==================== */
 .quick-picks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
 }
 
@@ -414,10 +1081,12 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   justify-content: space-between;
   gap: 12px;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  border: 1px solid transparent;
+  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
 }
 .quick-pick-row:hover {
   background: var(--tile-grey);
+  border-color: rgba(255, 255, 255, 0.07);
   transform: translateY(-1px);
 }
 
@@ -485,7 +1154,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 
 .mochy-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 16px;
 }
 
@@ -494,12 +1163,14 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   border-radius: 22px;
   padding: 12px;
   cursor: pointer;
-  transition: background 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid transparent;
+  transition: background 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
   position: relative;
 }
 .mochy-media-card:hover {
   background: var(--tile-grey);
-  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.08);
+  transform: translateY(-3px);
 }
 
 .media-card-art-wrap {
@@ -528,7 +1199,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.76);
+  background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(12px);
   color: #FFFFFF;
   display: flex;
@@ -578,7 +1249,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 /* ==================== SEARCH TAB & MOOD BENTO GRID ==================== */
 .apk-search-box {
   width: 100%;
-  height: 54px;
+  height: 52px;
   border-radius: 999px;
   background: var(--field-grey);
   padding: 0 22px;
@@ -586,6 +1257,10 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   align-items: center;
   gap: 12px;
   margin-bottom: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.apk-search-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .library-search-box {
@@ -607,7 +1282,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   color: #FFFFFF;
 }
 .apk-search-box input::placeholder {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--text-muted);
 }
 
 .apk-search-clear {
@@ -627,21 +1302,23 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 
 .mood-tile {
   position: relative;
-  height: 108px;
-  border-radius: 22px;
+  height: 98px;
+  border-radius: 18px;
   padding: 16px 18px;
   overflow: hidden;
   cursor: pointer;
   display: flex;
   align-items: flex-end;
-  transition: transform 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: transform 0.2s ease, border-color 0.2s ease;
 }
 .mood-tile:hover {
   transform: scale(1.02);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .mood-tile-title {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: #FFFFFF;
@@ -658,11 +1335,11 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 .mood-tile-covers img {
   position: absolute;
-  width: 66px;
-  height: 66px;
-  border-radius: 12px;
+  width: 64px;
+  height: 64px;
+  border-radius: 11px;
   object-fit: cover;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 .mood-tile-covers img.back {
   right: 26px;
@@ -676,7 +1353,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   transform: rotate(12deg);
 }
 
-/* ==================== LIBRARY BENTO SCREEN (1:1 with media_1794147562686_ad6e0748.jpg) ==================== */
+/* ==================== LIBRARY BENTO & PLAYLISTS ==================== */
 .library-import-card {
   background: var(--tile-grey);
   border-radius: 24px;
@@ -684,6 +1361,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   margin-bottom: 14px;
   cursor: pointer;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   transition: background 0.2s ease, transform 0.2s ease;
 }
 .library-import-card:hover {
@@ -695,13 +1373,13 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   overflow-x: auto;
 }
 
 .provider-tile {
-  width: 72px;
-  height: 72px;
+  width: 68px;
+  height: 68px;
   border-radius: 18px;
   overflow: hidden;
   background: #000000;
@@ -721,12 +1399,12 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   color: #FFFFFF;
 }
 .provider-local-tile svg {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
 }
 
 .library-import-title {
-  font-size: 21px;
+  font-size: 19.5px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: #FFFFFF;
@@ -745,21 +1423,23 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   background: var(--tile-grey);
   border-radius: 22px;
   padding: 20px 22px;
-  min-height: 124px;
+  min-height: 120px;
   overflow: hidden;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  border: 1px solid transparent;
+  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
 }
 .library-bento-card:hover,
 .library-bento-wide:hover,
 .library-bento-card.selected,
 .library-bento-wide.selected {
   background: #1D1D20;
+  border-color: rgba(255, 255, 255, 0.14);
   transform: translateY(-2px);
 }
 
 .library-bento-wide {
-  min-height: 132px;
+  min-height: 126px;
   margin-bottom: 14px;
   display: flex;
   flex-direction: column;
@@ -775,14 +1455,13 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 }
 
 .bento-card-count {
-  font-size: 38px;
+  font-size: 36px;
   font-weight: 700;
   letter-spacing: -0.04em;
-  color: #76767C;
+  color: var(--text-muted);
   line-height: 1.05;
 }
 
-/* Rotated Fan Covers in bottom-right of Bento cards */
 .bento-fan-covers {
   position: absolute;
   right: 12px;
@@ -838,8 +1517,25 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   height: 24px;
 }
 
+.active-playlist-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.active-playlist-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .library-tracks-panel {
-  margin-top: 26px;
+  margin-top: 24px;
 }
 
 .apk-track-list {
@@ -857,10 +1553,12 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   justify-content: space-between;
   gap: 14px;
   cursor: pointer;
-  transition: background 0.16s ease;
+  border: 1px solid transparent;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
 .apk-track-row:hover {
   background: var(--tile-grey);
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 .track-row-left {
@@ -907,7 +1605,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .track-row-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .track-row-dur {
@@ -917,7 +1615,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   margin-right: 4px;
 }
 
-/* ==================== TAB 4: PROFILE SCREEN (1:1 with APK Screenshots) ==================== */
+/* ==================== TAB 4: PROFILE SCREEN ==================== */
 .profile-dotted-header {
   position: relative;
   background-color: var(--tile-grey);
@@ -1048,7 +1746,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .id-card-of {
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: #ADADAD;
+  color: #B3B3B3;
   letter-spacing: 0.04em;
   margin-bottom: 4px;
 }
@@ -1085,7 +1783,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: #9A9A9E;
+  color: #B3B3B3;
   white-space: nowrap;
   letter-spacing: 0.05em;
 }
@@ -1097,7 +1795,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   align-items: center;
   gap: 3px;
   padding-top: 4px;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1161,7 +1859,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .listening-label {
   font-family: var(--font-mono);
   font-size: 13px;
-  color: #8E8E93;
+  color: var(--text-muted);
   text-align: right;
   line-height: 1.35;
 }
@@ -1179,7 +1877,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   gap: 8px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #8E8E93;
+  color: var(--text-muted);
   cursor: pointer;
 }
 .listening-stats-link:hover {
@@ -1209,7 +1907,6 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   margin-top: 2px;
 }
 
-/* Modder Card — Native #0F0F0F Dark Card (Zero Green Border) */
 .modder-card {
   display: flex;
   align-items: center;
@@ -1250,11 +1947,10 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 
 .modder-sub {
   font-size: 12px;
-  color: #8A8A8E;
+  color: var(--text-muted);
   letter-spacing: -0.01em;
 }
 
-/* Developer Card */
 .dev-card {
   display: flex;
   align-items: center;
@@ -1286,7 +1982,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .dev-card-label {
   font-size: 15px;
   font-weight: 600;
-  color: #9A9A9E;
+  color: var(--text-muted);
   letter-spacing: -0.02em;
 }
 
@@ -1331,7 +2027,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   color: #FFFFFF;
 }
 
-/* ==================== CUSTOMISATION & BLUR SUB-SCREEN (1:1 APK) ==================== */
+/* ==================== CUSTOMISATION, BLUR, EQ & WINDOWS SETTINGS ==================== */
 .subsettings-top-row {
   display: flex;
   align-items: center;
@@ -1454,7 +2150,6 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   margin: 20px 0;
 }
 
-/* Home Style "Mochyy" Card (matching media_1794147562686_e6f51cd9.jpg) */
 .home-style-card {
   position: relative;
   height: 196px;
@@ -1521,11 +2216,11 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   padding-left: 4px;
 }
 
-/* Blur Section Cards (1:1 with media_1794147562686_e6f51cd9.jpg) */
 .blur-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
   margin-bottom: 14px;
 }
 
@@ -1546,7 +2241,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.55);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1559,7 +2254,6 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   height: 17px;
 }
 
-/* Native Mochy Pill Switch */
 .mochy-switch {
   width: 66px;
   height: 36px;
@@ -1654,7 +2348,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   color: #000000;
 }
 
-/* Live Gradient Glass Preview Card */
+/* Monochrome Frosted Silver-Smoke Glass Preview Card */
 .blur-preview-card {
   background: #18181B;
   border-radius: 20px;
@@ -1669,13 +2363,13 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .blur-preview-hero {
   height: 92px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #F0ABFC 0%, #818CF8 52%, #38BDF8 100%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.26) 0%, rgba(168, 168, 176, 0.14) 52%, rgba(36, 36, 40, 0.42) 100%);
   padding: 10px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   filter: blur(1px);
-  box-shadow: 0 8px 28px rgba(129, 140, 248, 0.35);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
 }
 .preview-dot {
   width: 18px;
@@ -1722,7 +2416,6 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .preview-row .l1 { width: 72%; }
 .preview-row .l2 { width: 48%; opacity: 0.6; }
 
-/* Blur Strength Slider Card */
 .blur-slider-top {
   display: flex;
   align-items: center;
@@ -1747,11 +2440,15 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 .mochy-white-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: #FFFFFF;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  transition: transform 0.12s ease;
+}
+.mochy-white-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.14);
 }
 
 .blur-slider-ticks {
@@ -1772,7 +2469,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   font-size: 13px;
   color: var(--text-sub);
   line-height: 1.45;
-  max-width: 55%;
+  max-width: 65%;
 }
 .component-blur-preview {
   width: 170px;
@@ -1791,7 +2488,6 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   filter: blur(6px);
 }
 
-/* EQ Bands */
 .eq-bands-row {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -1819,21 +2515,43 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
   color: var(--text-sub);
 }
 
-/* ==================== FLOATING FROSTED GLASS BOTTOM CHROME (1:1 APK) ==================== */
+/* Shortcuts Cheat-Sheet Grid */
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.shortcut-row {
+  background: var(--field-grey);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+/* ==================== FLOATING BOTTOM CHROME (APK MODE) ==================== */
 .mochy-bottom-chrome {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 14px;
   z-index: 50;
-  display: flex;
+  display: none;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   pointer-events: none;
 }
 
-/* Floating Mini-Player Pill */
+body.floating-layout .mochy-bottom-chrome {
+  display: flex;
+}
+
 .mochy-mini-player {
   pointer-events: auto;
   width: min(680px, calc(100vw - 40px));
@@ -1854,7 +2572,7 @@ body.blur-enabled.progressive-blur-enabled .mochy-top-glass {
 
 body.blur-enabled .mochy-mini-player,
 body.blur-enabled .mochy-nav-pill {
-  background: rgba(22, 22, 24, 0.52);
+  background: rgba(22, 22, 24, 0.56);
   backdrop-filter: blur(var(--mochy-blur-px)) saturate(190%);
   -webkit-backdrop-filter: blur(var(--mochy-blur-px)) saturate(190%);
 }
@@ -1868,7 +2586,6 @@ body.blur-enabled .mochy-nav-pill {
   cursor: pointer;
 }
 
-/* Wide rounded rectangle thumbnail matching APK screenshot */
 .mini-cover-wrap {
   width: 82px;
   height: 48px;
@@ -1948,7 +2665,6 @@ body.blur-enabled .mochy-nav-pill {
   transition: width 0.25s linear;
 }
 
-/* Floating 4-Tab Navigation Pill */
 .mochy-nav-pill {
   pointer-events: auto;
   width: min(460px, calc(100vw - 40px));
@@ -2004,23 +2720,21 @@ body.blur-enabled .mochy-nav-pill {
 /* ==================== EXPANDABLE FULL-SCREEN PLAYER SHEET ==================== */
 .mochy-player-sheet {
   position: fixed;
-  inset: 0;
+  top: var(--titlebar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 80;
   background: #08080A;
   display: flex;
   flex-direction: column;
-  animation: playerSheetUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: playerSheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
 }
 
 @keyframes playerSheetUp {
-  from {
-    opacity: 0;
-    transform: translateY(36px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .player-sheet-backdrop {
@@ -2028,7 +2742,7 @@ body.blur-enabled .mochy-nav-pill {
   inset: -40px;
   background-size: cover;
   background-position: center;
-  filter: blur(65px) brightness(0.32) saturate(160%);
+  filter: blur(65px) brightness(0.3) saturate(150%);
   z-index: 0;
 }
 
@@ -2039,7 +2753,7 @@ body.blur-enabled .mochy-nav-pill {
   width: 100%;
   height: 100%;
   margin: 0 auto;
-  padding: 36px 42px 32px 42px;
+  padding: 20px 42px 28px 42px;
   display: flex;
   flex-direction: column;
 }
@@ -2048,12 +2762,12 @@ body.blur-enabled .mochy-nav-pill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .player-top-btn {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.1);
   color: #FFFFFF;
@@ -2079,7 +2793,7 @@ body.blur-enabled .mochy-nav-pill {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.6);
 }
 .player-source-sub {
   font-size: 13px;
@@ -2099,13 +2813,13 @@ body.blur-enabled .mochy-nav-pill {
 .player-art-column {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 14px;
 }
 
 .player-artwork-box {
   position: relative;
   width: 100%;
-  max-width: 340px;
+  max-width: 320px;
   aspect-ratio: 1 / 1;
   margin: 0 auto;
   border-radius: 26px;
@@ -2121,7 +2835,6 @@ body.blur-enabled .mochy-nav-pill {
   object-fit: cover;
   display: block;
 }
-/* Crop 4:3 YouTube hqdefault black bars cleanly so the song logo fills the square */
 .player-artwork-box img.yt-thumb-crop {
   transform: scale(1.34);
 }
@@ -2163,7 +2876,7 @@ body.blur-enabled .mochy-nav-pill {
 }
 
 .player-artwork-box.cover-style-full {
-  max-width: 390px;
+  max-width: 370px;
   border-radius: 30px;
 }
 
@@ -2187,7 +2900,7 @@ body.blur-enabled .mochy-nav-pill {
 }
 
 .player-full-title {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: #FFFFFF;
@@ -2197,7 +2910,6 @@ body.blur-enabled .mochy-nav-pill {
   max-width: 100%;
 }
 
-/* Exact StreamFormatBadge.kt style from APK screenshot */
 .stream-format-badge {
   display: inline-flex;
   align-items: center;
@@ -2207,7 +2919,7 @@ body.blur-enabled .mochy-nav-pill {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 255, 255, 0.82);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -2215,7 +2927,7 @@ body.blur-enabled .mochy-nav-pill {
 .player-full-artist {
   font-size: 14.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.68);
   margin-top: 3px;
   white-space: nowrap;
   overflow: hidden;
@@ -2248,7 +2960,6 @@ body.blur-enabled .mochy-nav-pill {
   height: 20px;
 }
 
-/* Thick Pill Scrubber matching APK PlayerProgressSlider.kt */
 .player-scrubber-wrap {
   position: relative;
   padding-top: 2px;
@@ -2291,7 +3002,6 @@ body.blur-enabled .mochy-nav-pill {
   margin-top: 8px;
 }
 
-/* Iconic Pure-White APK Transport Controls */
 .player-transport-row {
   display: flex;
   align-items: center;
@@ -2312,7 +3022,7 @@ body.blur-enabled .mochy-nav-pill {
 .transport-icon-btn:hover,
 .transport-icon-btn.active {
   color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
 }
 .transport-icon-btn svg {
   width: 20px;
@@ -2332,22 +3042,21 @@ body.blur-enabled .mochy-nav-pill {
   transform: scale(1.08);
 }
 .transport-apk-skip svg {
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
 }
 .transport-apk-play svg {
-  width: 58px;
-  height: 58px;
+  width: 56px;
+  height: 56px;
 }
 
-/* Bottom Frosted Lyrics Ticker Pill (MiniLyricsTicker.kt replica) */
 .mini-lyrics-ticker-pill {
   width: 100%;
   background: rgba(34, 34, 38, 0.68);
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 22px;
-  padding: 15px 22px;
-  font-size: 15.5px;
+  padding: 14px 20px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #FFFFFF;
@@ -2357,10 +3066,9 @@ body.blur-enabled .mochy-nav-pill {
   backdrop-filter: blur(24px);
 }
 
-/* Synchronized Lyrics & Queue Column */
 .player-lyrics-column {
   height: 100%;
-  max-height: 580px;
+  max-height: 560px;
   background: rgba(18, 18, 20, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 26px;
@@ -2394,7 +3102,7 @@ body.blur-enabled .mochy-nav-pill {
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.7);
   transition: all 0.16s ease;
 }
 .lyrics-tab-btn.active {
@@ -2442,17 +3150,17 @@ body.blur-enabled .mochy-nav-pill {
 }
 
 .lyric-line {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: rgba(255, 255, 255, 0.32);
+  color: rgba(255, 255, 255, 0.36);
   line-height: 1.35;
   cursor: pointer;
   transition: color 0.25s ease, transform 0.25s ease, filter 0.25s ease, text-shadow 0.25s ease;
 }
 
 body.component-blur-enabled .lyric-line:not(.active) {
-  filter: blur(1.1px);
+  filter: blur(1px);
 }
 
 .lyric-line.active {
@@ -2464,9 +3172,9 @@ body.component-blur-enabled .lyric-line:not(.active) {
 
 .lyric-translation {
   display: block;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.58);
+  color: rgba(255, 255, 255, 0.65);
   margin-top: 4px;
 }
 
@@ -2491,25 +3199,28 @@ body.component-blur-enabled .lyric-line:not(.active) {
 }
 
 .lyrics-placeholder {
-  color: rgba(255, 255, 255, 0.48);
-  font-size: 15px;
+  color: var(--text-muted);
+  font-size: 14.5px;
   line-height: 1.6;
   margin: auto 0;
   text-align: center;
 }
 
-/* ==================== NATIVE BOTTOM / MODAL SHEETS (3-DOT MENU & SHARE SHEET) ==================== */
+/* ==================== MODAL SHEETS, DIALOG, STATS, CONTEXT MENU & DROP OVERLAY ==================== */
 .apk-sheet-overlay {
   position: fixed;
-  inset: 0;
+  top: var(--titlebar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 100;
-  background: rgba(0, 0, 0, 0.66);
+  background: rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(14px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  animation: fadeIn 0.18s ease;
+  animation: fadeIn 0.16s ease;
 }
 
 @keyframes fadeIn {
@@ -2519,11 +3230,11 @@ body.component-blur-enabled .lyric-line:not(.active) {
 
 .apk-bottom-sheet {
   width: min(500px, 100%);
-  max-height: 88vh;
+  max-height: 86vh;
   overflow-y: auto;
   background: #0B0B0C;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 30px;
+  border-radius: 28px;
   padding: 14px 20px 22px 20px;
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
 }
@@ -2536,7 +3247,6 @@ body.component-blur-enabled .lyric-line:not(.active) {
   margin: 0 auto 18px auto;
 }
 
-/* 3-Dot Player Menu Top 3 Tiles (matching media_1794125884417_014ff4ae.jpg) */
 .menu-top-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2547,7 +3257,7 @@ body.component-blur-enabled .lyric-line:not(.active) {
 .menu-top-tile {
   background: var(--tile-grey);
   border-radius: 18px;
-  padding: 18px 14px;
+  padding: 16px 14px;
   text-align: left;
   font-size: 14px;
   font-weight: 700;
@@ -2569,7 +3279,7 @@ body.component-blur-enabled .lyric-line:not(.active) {
   width: 100%;
   background: var(--tile-grey);
   border-radius: 18px;
-  padding: 16px 18px;
+  padding: 15px 18px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -2617,9 +3327,8 @@ body.component-blur-enabled .lyric-line:not(.active) {
   color: rgba(255, 255, 255, 0.55);
 }
 
-/* "Chia sẻ bài hát" Sheet (1:1 with media_1794125884417_e74f9ca2.jpg) */
 .share-sheet-title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.04em;
   color: #FFFFFF;
@@ -2648,7 +3357,7 @@ body.component-blur-enabled .lyric-line:not(.active) {
   width: 132px;
   height: 120px;
   border-radius: 18px;
-  background: linear-gradient(145deg, #2B4558 0%, #15222E 100%);
+  background: linear-gradient(145deg, #27272B 0%, #141416 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2667,7 +3376,8 @@ body.component-blur-enabled .lyric-line:not(.active) {
 
 .share-mini-card {
   width: 92px;
-  background: #2C5374;
+  background: #222226;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 7px;
   color: #FFFFFF;
@@ -2724,7 +3434,7 @@ body.component-blur-enabled .lyric-line:not(.active) {
 
 .share-cancel-pill {
   width: 100%;
-  height: 54px;
+  height: 52px;
   border-radius: 999px;
   background: #2C2C2E;
   color: #FFFFFF;
@@ -2746,12 +3456,130 @@ body.component-blur-enabled .lyric-line:not(.active) {
   max-height: 240px;
   overflow-y: auto;
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   line-height: 1.6;
   color: #E4E4E7;
   white-space: pre-wrap;
+}
+
+.mochy-modal-input {
+  width: 100%;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--field-grey);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0 16px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #FFFFFF;
+}
+.mochy-modal-input:focus {
+  border-color: #FFFFFF;
+}
+
+.stats-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.stats-metric-box {
+  background: var(--tile-grey);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+.stats-metric-val {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+}
+.stats-metric-sub {
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-top: 2px;
+}
+
+/* Native Frosted Right-Click Context Menu */
+.mochy-context-menu {
+  position: fixed;
+  z-index: 160;
+  width: 244px;
+  background: rgba(18, 18, 20, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(22px);
+}
+.ctx-item {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFFFFF;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+.ctx-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.ctx-item svg {
+  width: 16px;
+  height: 16px;
+  color: rgba(255, 255, 255, 0.82);
+  flex-shrink: 0;
+}
+.ctx-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+  margin: 5px 6px;
+}
+
+/* Drag & Drop File Overlay */
+.mochy-drop-overlay {
+  position: fixed;
+  top: var(--titlebar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 150;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(18px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  pointer-events: none;
+}
+.mochy-drop-box {
+  width: min(480px, 100%);
+  padding: 40px 28px;
+  border-radius: 26px;
+  background: rgba(20, 20, 22, 0.9);
+  border: 2px dashed rgba(255, 255, 255, 0.36);
+  text-align: center;
+  color: #FFFFFF;
+}
+.mochy-drop-box svg {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+}
+.mochy-drop-box h3 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 6px;
+}
+.mochy-drop-box p {
+  font-size: 13px;
+  color: var(--text-sub);
 }
 
 /* Native Toast */
@@ -2770,11 +3598,10 @@ body.component-blur-enabled .lyric-line:not(.active) {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   opacity: 0;
   pointer-events: none;
-  z-index: 200;
+  z-index: 220;
   transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .mochy-toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
-

@@ -6,7 +6,7 @@
   <title>Mochy Music</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="blur-enabled progressive-blur-enabled component-blur-enabled">
+<body class="desktop-layout blur-enabled progressive-blur-enabled component-blur-enabled">
   <!-- SVG Definitions for Reuse -->
   <svg width="0" height="0" style="position:absolute;visibility:hidden" aria-hidden="true">
     <defs>
@@ -53,7 +53,7 @@
         <path d="M16.4 16.4L20.8 20.8" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" />
       </symbol>
 
-      <!-- Library Music Outlined & Filled (matching APK screenshot) -->
+      <!-- Library Music Outlined & Filled -->
       <symbol id="svg-library-outline" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5V17.5" />
         <rect x="7.5" y="4.5" width="13" height="15" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.9" />
@@ -63,6 +63,43 @@
       <symbol id="svg-library-filled" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 6.5V17.5" />
         <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M10.7 4.5H17.3C19.0673 4.5 20.5 5.93269 20.5 7.7V16.3C20.5 18.0673 19.0673 19.5 17.3 19.5H10.7C8.93269 19.5 7.5 18.0673 7.5 16.3V7.7C7.5 5.93269 8.93269 4.5 10.7 4.5ZM14.5 8.6C14.5 8.15 14.9 7.82 15.34 7.92L17.14 8.32C17.47 8.4 17.7 8.69 17.7 9.03V10.2C17.7 10.64 17.3 10.97 16.86 10.87L15.7 10.61V14.3C15.7 15.46 14.76 16.4 13.6 16.4C12.44 16.4 11.5 15.46 11.5 14.3C11.5 13.14 12.44 12.2 13.6 12.2C13.93 12.2 14.23 12.28 14.5 12.42V8.6Z" />
+      </symbol>
+
+      <!-- Native Windows 11 Caption Symbols -->
+      <symbol id="svg-win-min" viewBox="0 0 10 10">
+        <path d="M0.5 5h9" fill="none" stroke="currentColor" stroke-width="1" />
+      </symbol>
+      <symbol id="svg-win-max" viewBox="0 0 10 10">
+        <rect x="1.2" y="1.2" width="7.6" height="7.6" rx="0.6" fill="none" stroke="currentColor" stroke-width="1" />
+      </symbol>
+      <symbol id="svg-win-restore" viewBox="0 0 10 10">
+        <path fill="none" stroke="currentColor" stroke-width="1" d="M2.8 2.8V1.2h6v6H7.2M1.2 2.8h6v6h-6z" />
+      </symbol>
+      <symbol id="svg-win-close" viewBox="0 0 10 10">
+        <path d="M1.2 1.2l7.6 7.6M8.8 1.2l-7.6 7.6" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" />
+      </symbol>
+
+      <!-- Desktop Workspace Icons -->
+      <symbol id="svg-sidebar" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.9" />
+        <path d="M9.5 4.5v15" fill="none" stroke="currentColor" stroke-width="1.9" />
+      </symbol>
+      <symbol id="svg-queue" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6.5h13M4 11.5h11M4 16.5h7" />
+        <path fill="currentColor" d="M15.5 14l5 3-5 3v-6Z" />
+      </symbol>
+      <symbol id="svg-play-next-queue" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h11M4 12h9M4 17h9" />
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17 12v6M14 15h6" />
+      </symbol>
+      <symbol id="svg-plus" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="svg-trash" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4.5h6V7M7.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h4.2a1.5 1.5 0 0 0 1.5-1.3L16.5 7" />
+      </symbol>
+      <symbol id="svg-download" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16" />
       </symbol>
 
       <!-- Common UI & Player Vector Icons -->
@@ -133,6 +170,12 @@
       <symbol id="svg-volume" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5ZM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
       </symbol>
+      <symbol id="svg-volume-low" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5ZM15.54 8.46a5 5 0 0 1 0 7.07" />
+      </symbol>
+      <symbol id="svg-volume-mute" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6" />
+      </symbol>
       <symbol id="svg-link-plus" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 4 8M8 12h8M17 16v6M14 19h6" />
       </symbol>
@@ -150,560 +193,826 @@
   </svg>
 
   <div class="mochy-app" id="mochy-app">
-    <!-- Top Frameless Window Drag Bar + Progressive Frosted Glass Header -->
-    <header class="mochy-top-glass" id="mochy-top-glass">
-      <div class="window-titlebar">
-        <div class="window-titlebar-drag">
-          <svg class="window-mini-mark"><use href="#svg-mochy-mark"></use></svg>
-          <span id="window-version-pill">Mochy Music v8.8.0</span>
+    <!-- ==================== NATIVE WINDOWS 11 FRAMELESS TITLEBAR ==================== -->
+    <header class="window-titlebar" id="window-titlebar">
+      <div class="window-titlebar-left">
+        <div class="titlebar-tools">
+          <button type="button" class="win-tool-btn" id="btn-toggle-sidebar" title="Thu gọn / Mở rộng thanh bên (Ctrl+B)" aria-label="Thu gọn thanh bên">
+            <svg viewBox="0 0 24 24"><use href="#svg-sidebar"></use></svg>
+          </button>
+          <button type="button" class="win-tool-btn" id="btn-nav-back" title="Quay lại (Alt+Left)" aria-label="Quay lại" disabled>
+            <svg viewBox="0 0 24 24"><use href="#svg-chevron-left"></use></svg>
+          </button>
+          <button type="button" class="win-tool-btn" id="btn-nav-forward" title="Tiến tới (Alt+Right)" aria-label="Tiến tới" disabled>
+            <svg viewBox="0 0 24 24"><use href="#svg-chevron-right"></use></svg>
+          </button>
         </div>
-        <div class="window-controls">
-          <button class="win-btn" id="btn-win-min" title="Thu nhỏ">—</button>
-          <button class="win-btn" id="btn-win-max" title="Phóng to / Thu vừa">□</button>
-          <button class="win-btn win-close" id="btn-win-close" title="Ẩn xuống khay hệ thống">✕</button>
+        <div class="window-titlebar-drag" id="window-titlebar-drag">
+          <svg class="window-mini-mark"><use href="#svg-mochy-mark"></use></svg>
+          <span id="window-version-pill">Mochy Music v12.3.3</span>
         </div>
       </div>
 
-      <!-- Native APK Top Header Row (Hidden on Profile tab which has its own Dotted Header) -->
-      <div class="apk-header-row" id="apk-header-row">
-        <div class="apk-header-left">
-          <svg class="apk-header-mark" id="apk-header-mark"><use href="#svg-mochy-mark"></use></svg>
-          <h1 class="apk-page-title" id="apk-page-title">Trang chủ</h1>
-        </div>
-        <div class="apk-header-right">
-          <button class="header-avatar-btn" id="btn-header-avatar" title="Hồ sơ Mochy">
-            <img src="assets/icons/ic_launcher_anime.webp" alt="Avatar" id="header-avatar-img" />
-          </button>
-        </div>
+      <div class="window-titlebar-center">
+        <button type="button" class="titlebar-search-trigger" id="btn-titlebar-search" title="Tìm kiếm nhanh (Ctrl+K)">
+          <svg viewBox="0 0 24 24"><use href="#svg-search-outline"></use></svg>
+          <span>Tìm bài hát, nghệ sĩ, lời nhạc...</span>
+          <kbd class="mochy-kbd">Ctrl K</kbd>
+        </button>
+      </div>
+
+      <div class="window-controls">
+        <button type="button" class="win-btn" id="btn-win-min" title="Thu nhỏ" aria-label="Thu nhỏ cửa sổ">
+          <svg viewBox="0 0 10 10"><use href="#svg-win-min"></use></svg>
+        </button>
+        <button type="button" class="win-btn" id="btn-win-max" title="Phóng to / Thu vừa" aria-label="Phóng to hoặc thu vừa">
+          <svg viewBox="0 0 10 10"><use href="#svg-win-max" id="svg-win-max-use"></use></svg>
+        </button>
+        <button type="button" class="win-btn win-close" id="btn-win-close" title="Ẩn xuống khay hệ thống" aria-label="Đóng cửa sổ">
+          <svg viewBox="0 0 10 10"><use href="#svg-win-close"></use></svg>
+        </button>
       </div>
     </header>
 
-    <!-- Main Scrollable Viewport -->
-    <main class="mochy-viewport" id="mochy-viewport">
-      <!-- ==================== TAB 1: TRANG CHỦ (HOME) ==================== -->
-      <section class="tab-screen active" id="screen-home">
-        <div class="apk-container">
-          <!-- Native Segmented Filter Pills -->
-          <div class="apk-pill-bar" id="home-genre-bar">
-            <button class="apk-pill active" data-genre="vpop">Tất cả</button>
-            <button class="apk-pill" data-genre="lofi">Lofi Chill</button>
-            <button class="apk-pill" data-genre="remix">Remix</button>
-            <button class="apk-pill" data-genre="bolero">Trữ tình</button>
-            <button class="apk-pill" data-genre="usuk">US-UK</button>
-          </div>
+    <!-- ==================== 3-PANE DESKTOP SHELL ==================== -->
+    <div class="desktop-shell" id="desktop-shell">
+      <!-- LEFT WINDOWS SIDEBAR -->
+      <aside class="mochy-sidebar" id="mochy-sidebar" aria-label="Điều hướng chính">
+        <nav class="sidebar-primary-nav">
+          <button type="button" class="sidebar-nav-item active" data-tab="home" title="Trang chủ (Ctrl+1)">
+            <span class="sidebar-nav-icon">
+              <svg class="icon-outline"><use href="#svg-home-outline"></use></svg>
+              <svg class="icon-filled"><use href="#svg-home-filled"></use></svg>
+            </span>
+            <span class="sidebar-nav-label">Trang chủ</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-tab="search" title="Tìm kiếm (Ctrl+2)">
+            <span class="sidebar-nav-icon">
+              <svg class="icon-outline"><use href="#svg-search-outline"></use></svg>
+              <svg class="icon-filled"><use href="#svg-search-filled"></use></svg>
+            </span>
+            <span class="sidebar-nav-label">Tìm kiếm</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-tab="library" title="Thư viện (Ctrl+3)">
+            <span class="sidebar-nav-icon">
+              <svg class="icon-outline"><use href="#svg-library-outline"></use></svg>
+              <svg class="icon-filled"><use href="#svg-library-filled"></use></svg>
+            </span>
+            <span class="sidebar-nav-label">Thư viện</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" data-tab="profile" title="Hồ sơ &amp; Cài đặt (Ctrl+4)">
+            <span class="sidebar-nav-icon">
+              <svg class="icon-outline"><use href="#svg-nav-mochy-outline"></use></svg>
+              <svg class="icon-filled"><use href="#svg-nav-mochy-filled"></use></svg>
+            </span>
+            <span class="sidebar-nav-label">Hồ sơ &amp; Cài đặt</span>
+          </button>
+        </nav>
 
-          <!-- Quick Picks / Chọn nhanh -->
-          <div class="apk-section-head">
-            <div>
-              <span class="apk-section-eyebrow">BẮT ĐẦU NGHE NHẠC</span>
-              <h2 class="apk-section-title">Chọn nhanh cho bạn</h2>
-            </div>
-            <button class="apk-capsule-btn" id="btn-play-all-home">Phát tất cả</button>
-          </div>
-          <div class="quick-picks-grid" id="home-quick-picks"></div>
+        <div class="sidebar-divider"></div>
 
-          <!-- Trending & Featured Cards -->
-          <div class="apk-section-head" style="margin-top: 32px;">
-            <div>
-              <span class="apk-section-eyebrow">KHÁM PHÁ</span>
-              <h2 class="apk-section-title">Thịnh hành &amp; Đề xuất</h2>
-            </div>
-          </div>
-          <div class="mochy-cards-grid" id="home-trending-grid"></div>
+        <div class="sidebar-scroll-area">
+          <div class="sidebar-section-label">THƯ VIỆN NHANH</div>
+          <button type="button" class="sidebar-quick-item" id="btn-sidebar-liked" title="Bài hát yêu thích">
+            <svg viewBox="0 0 24 24"><use href="#svg-heart-outline"></use></svg>
+            <span class="sidebar-nav-label">Bài hát yêu thích</span>
+            <span class="sidebar-count-pill" id="sidebar-count-liked">0</span>
+          </button>
+          <button type="button" class="sidebar-quick-item" id="btn-sidebar-recent" title="Nghe gần đây">
+            <svg viewBox="0 0 24 24"><use href="#svg-timer"></use></svg>
+            <span class="sidebar-nav-label">Nghe gần đây</span>
+            <span class="sidebar-count-pill" id="sidebar-count-recent">0</span>
+          </button>
+          <button type="button" class="sidebar-quick-item" id="btn-sidebar-local" title="Nhạc trên máy">
+            <svg viewBox="0 0 24 24"><use href="#svg-library-add"></use></svg>
+            <span class="sidebar-nav-label">Nhạc trên máy</span>
+            <span class="sidebar-count-pill" id="sidebar-count-local">0</span>
+          </button>
 
-          <!-- Recently Played -->
-          <div class="apk-section-head" id="home-recent-head" style="margin-top: 32px; display: none;">
-            <div>
-              <span class="apk-section-eyebrow">LỊCH SỬ NGHE</span>
-              <h2 class="apk-section-title">Nghe lại gần đây</h2>
-            </div>
-          </div>
-          <div class="quick-picks-grid" id="home-recent-grid"></div>
-        </div>
-      </section>
+          <div class="sidebar-divider"></div>
 
-      <!-- ==================== TAB 2: TÌM KIẾM (SEARCH) ==================== -->
-      <section class="tab-screen" id="screen-search">
-        <div class="apk-container">
-          <!-- Native Search Pill Input (#1C1C1E) -->
-          <div class="apk-search-box">
-            <svg class="apk-search-icon"><use href="#svg-search-outline"></use></svg>
-            <input type="text" id="search-input" placeholder="Bạn muốn nghe gì?" autocomplete="off" />
-            <button class="apk-search-clear" id="btn-search-clear" style="display:none;">✕</button>
-          </div>
-
-          <div class="apk-pill-bar" id="search-filter-bar">
-            <button class="apk-pill active" data-filter="all">Tất cả</button>
-            <button class="apk-pill" data-filter="songs">Bài hát</button>
-            <button class="apk-pill" data-filter="videos">Video</button>
-            <button class="apk-pill" data-filter="artists">Nghệ sĩ</button>
-          </div>
-
-          <!-- Search Results Container -->
-          <div id="search-results-section" style="display: none;">
-            <div class="apk-section-head">
-              <h2 class="apk-section-title" id="search-results-title">Kết quả tìm kiếm</h2>
-            </div>
-            <div class="apk-track-list" id="search-results-list"></div>
-          </div>
-
-          <!-- Mood & Genre Bento Grid (Matching SearchDesign.kt MoodTile) -->
-          <div id="search-moods-section">
-            <div class="apk-section-head">
-              <h2 class="apk-section-title">Tâm trạng &amp; Thể loại</h2>
-            </div>
-            <div class="mood-bento-grid" id="mood-bento-grid"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 3: THƯ VIỆN (LIBRARY - 1:1 with APK Screenshot) ==================== -->
-      <section class="tab-screen" id="screen-library">
-        <div class="apk-container">
-          <!-- "Tìm trong thư viện của bạn" Pill -->
-          <div class="apk-search-box library-search-box">
-            <input type="text" id="library-search-input" placeholder="Tìm trong thư viện của bạn" autocomplete="off" />
-          </div>
-
-          <!-- Segmented Filter Pill Container (#141416) -->
-          <div class="apk-segmented-bar" id="library-filter-bar">
-            <button class="apk-seg-pill active" data-libfilter="all">Tất cả</button>
-            <button class="apk-seg-pill" data-libfilter="local">Trên máy</button>
-            <button class="apk-seg-pill" data-libfilter="cached">Đã lưu đệm</button>
-            <button class="apk-seg-pill" data-libfilter="imported">Đã nhập</button>
-          </div>
-
-          <!-- "Nhập nhạc của bạn tại đây!" Card -->
-          <div class="library-import-card" id="btn-library-import-card">
-            <div class="library-providers-row">
-              <div class="provider-tile" title="Apple Music">
-                <img src="assets/icons/provider_apple_music.webp" alt="Apple Music" />
-              </div>
-              <div class="provider-tile" title="Tidal">
-                <img src="assets/icons/provider_tidal.png" alt="Tidal" />
-              </div>
-              <div class="provider-tile" title="YouTube Music">
-                <img src="assets/icons/provider_youtube_music.webp" alt="YouTube Music" />
-              </div>
-              <div class="provider-tile" title="Spotify">
-                <img src="assets/icons/provider_spotify.jpg" alt="Spotify" />
-              </div>
-              <div class="provider-tile provider-local-tile" title="Nhập tệp nhạc từ máy tính">
-                <svg viewBox="0 0 24 24"><use href="#svg-library-add"></use></svg>
-              </div>
-            </div>
-            <div class="library-import-title">Nhập nhạc của bạn tại đây!</div>
-          </div>
-
-          <!-- 2x2 Bento Grid (Bài hát, Danh sách phát, Album, Nghệ sĩ) -->
-          <div class="library-bento-grid">
-            <div class="library-bento-card" data-bento="songs">
-              <div class="bento-card-label">Bài hát</div>
-              <div class="bento-card-count" id="bento-count-songs">0</div>
-              <div class="bento-fan-covers" id="bento-fan-songs"></div>
-            </div>
-
-            <div class="library-bento-card" data-bento="playlists">
-              <div class="bento-card-label">Danh sách phát</div>
-              <div class="bento-card-count" id="bento-count-playlists">0</div>
-              <div class="bento-fan-covers" id="bento-fan-playlists"></div>
-            </div>
-
-            <div class="library-bento-card" data-bento="albums">
-              <div class="bento-card-label">Album</div>
-              <div class="bento-card-count" id="bento-count-albums">0</div>
-            </div>
-
-            <div class="library-bento-card" data-bento="artists">
-              <div class="bento-card-label">Nghệ sĩ</div>
-              <div class="bento-card-count" id="bento-count-artists">0</div>
-              <div class="bento-artist-avatars" id="bento-avatars-artists"></div>
-            </div>
-          </div>
-
-          <!-- Wide Bento Card: Mới thêm gần đây -->
-          <div class="library-bento-wide" data-bento="recent">
-            <div class="bento-card-label">Mới thêm gần đây</div>
-            <div class="bento-card-count" id="bento-count-recent">0</div>
-            <div class="bento-fan-covers wide-fan" id="bento-fan-recent"></div>
-          </div>
-
-          <!-- Wide Bento Card: Bài hát yêu thích -->
-          <div class="library-bento-wide" data-bento="liked">
-            <div class="bento-card-label">Bài hát yêu thích</div>
-            <div class="bento-card-count" id="bento-count-liked">0</div>
-            <div class="bento-liked-heart">
-              <svg viewBox="0 0 24 24"><use href="#svg-heart-outline"></use></svg>
-            </div>
-            <div class="bento-fan-covers wide-fan" id="bento-fan-liked"></div>
-          </div>
-
-          <!-- Library Filtered Track List -->
-          <div class="library-tracks-panel" id="library-tracks-panel">
-            <div class="apk-section-head">
-              <h2 class="apk-section-title" id="library-tracks-heading">Bài hát trong thư viện</h2>
-              <div style="display:flex;gap:10px;">
-                <button class="apk-capsule-btn" id="btn-create-playlist">+ Tạo danh sách phát</button>
-                <button class="apk-capsule-btn" id="btn-pick-local-files">+ Thêm nhạc trong máy</button>
-              </div>
-            </div>
-            <div class="apk-track-list" id="library-tracks-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 4: HỒ SƠ MOCHY & CÀI ĐẶT (1:1 with APK Screenshots) ==================== -->
-      <section class="tab-screen" id="screen-profile">
-        <!-- Main Profile View -->
-        <div id="profile-main-view">
-          <!-- Dotted Top Header (#141416) with Giant Vertical "MOCHY" Watermark -->
-          <div class="profile-dotted-header" id="profile-dotted-header">
-            <div class="profile-watermark" aria-hidden="true">MOCHY</div>
-            <div class="profile-header-inner">
-              <div class="profile-greeting-row">
-                <svg class="profile-greeting-mark"><use href="#svg-mochy-mark"></use></svg>
-                <h1 class="profile-greeting-text" id="profile-greeting-text">Xin chào, duchuy2010!</h1>
-              </div>
-
-              <!-- 3D Tilting Profile ID Card (#262626) -->
-              <div class="profile-id-card-wrap" id="profile-id-card-wrap">
-                <div class="profile-id-card" id="profile-id-card">
-                  <div class="id-card-main">
-                    <div class="id-card-tag-row" id="btn-edit-tag">
-                      <span id="profile-usr-tag">PROFILE USR#20928256479</span>
-                      <svg class="id-edit-icon"><use href="#svg-edit"></use></svg>
-                    </div>
-                    <div class="id-card-body">
-                      <div class="id-card-avatar-wrap" id="btn-change-avatar" title="Nhấn để đổi ảnh đại diện">
-                        <img src="assets/icons/ic_launcher_anime.webp" alt="Avatar" id="profile-card-avatar" />
-                      </div>
-                      <div class="id-card-info">
-                        <div class="id-card-of">ID CARD OF</div>
-                        <div class="id-card-name-row" id="btn-edit-username" title="Nhấn để đổi tên">
-                          <span id="profile-card-username">duchuy2010</span>
-                          <svg class="id-edit-icon"><use href="#svg-edit"></use></svg>
-                        </div>
-                        <div class="id-card-joined" id="profile-card-joined">tham gia ngày 8 Th11, 2026</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="id-card-strip">
-                    <span id="profile-strip-text">duchuy2010's CARD  •  duchuy2010</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Pull hint & Chevron -->
-              <button class="profile-pull-toggle" id="btn-toggle-id-card">
-                <span id="profile-pull-label">vuốt xuống tại đây!!</span>
-                <svg class="profile-pull-chevron" id="profile-pull-chevron"><use href="#svg-chevron-down"></use></svg>
+          <div class="sidebar-section-head">
+            <span class="sidebar-section-label">DANH SÁCH PHÁT</span>
+            <div class="sidebar-section-actions">
+              <button type="button" class="sidebar-mini-action" id="btn-sidebar-import-playlist" title="Nhập mã mochypl1: hoặc tệp .mochypl">
+                <svg viewBox="0 0 24 24"><use href="#svg-download"></use></svg>
+              </button>
+              <button type="button" class="sidebar-mini-action" id="btn-sidebar-create-playlist" title="Tạo danh sách phát mới">
+                <svg viewBox="0 0 24 24"><use href="#svg-plus"></use></svg>
               </button>
             </div>
           </div>
+          <div class="sidebar-playlists-list" id="sidebar-playlists-list"></div>
+        </div>
 
-          <!-- Profile Cards Stack (#0F0F0F) -->
-          <div class="apk-container profile-cards-container">
-            <!-- Card 1: Listening Time -->
-            <div class="apk-dark-card listening-time-card">
-              <div class="listening-top-row">
-                <div class="listening-odometer">
-                  <span class="odo-num" id="listen-hours">0</span><span class="odo-unit">h</span>
-                  <span class="odo-divider"></span>
-                  <span class="odo-num" id="listen-mins">0</span><span class="odo-unit">m</span>
-                </div>
-                <div class="listening-label">Tổng thời gian<br/>nghe nhạc</div>
-              </div>
-              <div class="apk-card-hairline"></div>
-              <div class="listening-stats-link" id="btn-view-stats">
-                <span>Xem thống kê</span>
-                <span>&gt;</span>
-              </div>
+        <div class="sidebar-footer">
+          <button type="button" class="sidebar-profile-btn" id="btn-sidebar-profile" title="Mở Hồ sơ Mochy">
+            <img src="assets/icons/ic_launcher_anime.webp" alt="Avatar" id="sidebar-avatar-img" />
+            <div class="sidebar-profile-meta">
+              <div class="sidebar-profile-name" id="sidebar-profile-name">duchuy2010</div>
+              <div class="sidebar-profile-ver" id="sidebar-profile-ver">v12.3.3 • Windows</div>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- CENTER MAIN VIEWPORT -->
+      <main class="mochy-viewport" id="mochy-viewport">
+        <!-- Native Top Header Row (Hidden on Profile tab which has its own Dotted Header) -->
+        <div class="apk-header-row" id="apk-header-row">
+          <div class="apk-header-left">
+            <svg class="apk-header-mark" id="apk-header-mark"><use href="#svg-mochy-mark"></use></svg>
+            <h1 class="apk-page-title" id="apk-page-title">Trang chủ</h1>
+          </div>
+          <div class="apk-header-right">
+            <button type="button" class="header-avatar-btn" id="btn-header-avatar" title="Hồ sơ Mochy">
+              <img src="assets/icons/ic_launcher_anime.webp" alt="Avatar" id="header-avatar-img" />
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 1: TRANG CHỦ (HOME) ==================== -->
+        <section class="tab-screen active" id="screen-home">
+          <div class="apk-container">
+            <div class="apk-pill-bar" id="home-genre-bar">
+              <button type="button" class="apk-pill active" data-genre="vpop">Tất cả</button>
+              <button type="button" class="apk-pill" data-genre="lofi">Lofi Chill</button>
+              <button type="button" class="apk-pill" data-genre="remix">Remix</button>
+              <button type="button" class="apk-pill" data-genre="bolero">Trữ tình</button>
+              <button type="button" class="apk-pill" data-genre="usuk">US-UK</button>
             </div>
 
-            <!-- Card 2: Version & About App -->
-            <div class="apk-dark-card version-card" id="btn-open-about-sheet">
+            <div class="apk-section-head">
               <div>
-                <div class="version-card-sub">Phiên bản &amp; giới thiệu</div>
-                <div class="version-card-number" id="profile-version-number">8.8.0</div>
+                <span class="apk-section-eyebrow">BẮT ĐẦU NGHE NHẠC</span>
+                <h2 class="apk-section-title">Chọn nhanh cho bạn</h2>
               </div>
-              <button class="apk-capsule-pill" type="button">Giới thiệu</button>
+              <button type="button" class="apk-capsule-btn" id="btn-play-all-home">Phát tất cả</button>
+            </div>
+            <div class="quick-picks-grid" id="home-quick-picks"></div>
+
+            <div class="apk-section-head" style="margin-top: 32px;">
+              <div>
+                <span class="apk-section-eyebrow">KHÁM PHÁ</span>
+                <h2 class="apk-section-title">Thịnh hành &amp; Đề xuất</h2>
+              </div>
+            </div>
+            <div class="mochy-cards-grid" id="home-trending-grid"></div>
+
+            <div class="apk-section-head" id="home-recent-head" style="margin-top: 32px; display: none;">
+              <div>
+                <span class="apk-section-eyebrow">LỊCH SỬ NGHE</span>
+                <h2 class="apk-section-title">Nghe lại gần đây</h2>
+              </div>
+            </div>
+            <div class="quick-picks-grid" id="home-recent-grid"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: TÌM KIẾM (SEARCH) ==================== -->
+        <section class="tab-screen" id="screen-search">
+          <div class="apk-container">
+            <div class="apk-search-box">
+              <svg class="apk-search-icon"><use href="#svg-search-outline"></use></svg>
+              <input type="text" id="search-input" placeholder="Bạn muốn nghe gì? (Ctrl+K)" autocomplete="off" />
+              <button type="button" class="apk-search-clear" id="btn-search-clear" style="display:none;" aria-label="Xóa tìm kiếm">✕</button>
             </div>
 
-            <!-- Card 3: Modder Card (Matches APK Native Dark Style — No Green Border) -->
-            <div class="apk-dark-card modder-card" id="btn-open-modder-repo">
-              <div class="modder-card-left">
-                <img src="assets/icons/mochy_avatar_default.png" alt="Đức Huy" class="modder-avatar" />
-                <div class="modder-text-col">
-                  <div class="modder-eyebrow">Người chỉnh sửa &amp; Việt hóa</div>
-                  <div class="modder-name">Đức Huy</div>
-                  <div class="modder-sub">@buiduchuy2010qn-prog • Android, Windows, Linux (OTA)</div>
-                </div>
-              </div>
-              <button class="apk-capsule-pill" type="button">Tác giả</button>
+            <div class="apk-pill-bar" id="search-filter-bar">
+              <button type="button" class="apk-pill active" data-filter="all">Tất cả</button>
+              <button type="button" class="apk-pill" data-filter="songs">Bài hát</button>
+              <button type="button" class="apk-pill" data-filter="videos">MV / Video</button>
+              <button type="button" class="apk-pill" data-filter="artists">Nghệ sĩ</button>
             </div>
 
-            <!-- Card 4: Meet da dev and contributors :3 -->
-            <div class="apk-dark-card dev-card" id="btn-open-contributors">
-              <div class="dev-avatars-stack" id="dev-avatars-stack">
-                <img src="assets/icons/mochy_avatar_default.png" alt="Đức Huy" />
-                <img src="assets/icons/mochy_discord.png" alt="mochy" />
-                <img src="assets/icons/dev_keycii.jpg" alt="key" />
+            <div id="search-results-section" style="display: none;">
+              <div class="apk-section-head">
+                <h2 class="apk-section-title" id="search-results-title">Kết quả tìm kiếm</h2>
               </div>
-              <div class="dev-card-label">gặp gỡ nhà phát triển &amp; cộng tác viên :3</div>
+              <div class="apk-track-list" id="search-results-list"></div>
             </div>
 
-            <!-- Settings Section Header + Open Settings Row -->
-            <div class="profile-section-heading">Cài đặt</div>
-            <div class="apk-dark-card open-settings-row" id="btn-open-settings-view">
-              <div class="settings-circle-icon">
-                <svg viewBox="0 0 24 24"><use href="#svg-gear"></use></svg>
+            <div id="search-moods-section">
+              <div class="apk-section-head">
+                <h2 class="apk-section-title">Tâm trạng &amp; Thể loại</h2>
               </div>
-              <span class="open-settings-label">Mở cài đặt</span>
+              <div class="mood-bento-grid" id="mood-bento-grid"></div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Sub-Screen: Cài đặt & Tùy biến giao diện (1:1 with media_1794147562686_e6f51cd9.jpg) -->
-        <div id="profile-settings-view" style="display: none;">
-          <div class="apk-container settings-sub-container">
-            <div class="subsettings-top-row">
-              <button class="subsettings-back-btn" id="btn-back-to-profile">
-                <svg viewBox="0 0 24 24"><use href="#svg-chevron-left"></use></svg>
-              </button>
-              <h1 class="subsettings-title">Tùy biến &amp; Cài đặt</h1>
+        <!-- ==================== TAB 3: THƯ VIỆN (LIBRARY) ==================== -->
+        <section class="tab-screen" id="screen-library">
+          <div class="apk-container">
+            <div class="apk-search-box library-search-box">
+              <svg class="apk-search-icon"><use href="#svg-search-outline"></use></svg>
+              <input type="text" id="library-search-input" placeholder="Tìm trong thư viện của bạn" autocomplete="off" />
             </div>
 
-            <!-- Settings Quick Nav Pills -->
-            <div class="apk-segmented-bar" id="settings-subtab-bar" style="margin-bottom: 22px;">
-              <button class="apk-seg-pill active" data-subtab="customisation">Tùy biến giao diện</button>
-              <button class="apk-seg-pill" data-subtab="audiolab">Phòng thí nghiệm âm thanh (EQ)</button>
-              <button class="apk-seg-pill" data-subtab="ota">Cập nhật tự động (OTA)</button>
+            <div class="apk-segmented-bar" id="library-filter-bar">
+              <button type="button" class="apk-seg-pill active" data-libfilter="all">Tất cả</button>
+              <button type="button" class="apk-seg-pill" data-libfilter="local">Trên máy</button>
+              <button type="button" class="apk-seg-pill" data-libfilter="cached">Đã lưu đệm</button>
+              <button type="button" class="apk-seg-pill" data-libfilter="imported">Đã nhập</button>
             </div>
 
-            <!-- SUBTAB 1: TÙY BIẾN GIAO DIỆN (App Icons "Logo mới", Home Style "Mochyy", Blur) -->
-            <div class="settings-subpane active" id="subpane-customisation">
-              <!-- Biểu tượng ứng dụng + "Logo mới" -->
-              <div class="custom-section-label">Biểu tượng ứng dụng</div>
-              <div class="apk-dark-card custom-icons-card">
-                <div class="custom-icons-header" id="btn-toggle-icons-drawer">
-                  <div class="custom-current-icon-row">
-                    <img src="assets/icons/mochy_avatar_default.png" alt="Current Icon" id="current-app-icon-preview" />
-                    <div>
-                      <div class="custom-icon-title" id="current-app-icon-title">Mochy Mặc định</div>
-                      <div class="custom-icon-sub">Logo mới • Nhấn để đổi biểu tượng ứng dụng</div>
+            <div class="library-import-card" id="btn-library-import-card" role="button" tabindex="0">
+              <div class="library-providers-row">
+                <div class="provider-tile" title="Apple Music">
+                  <img src="assets/icons/provider_apple_music.webp" alt="Apple Music" />
+                </div>
+                <div class="provider-tile" title="Tidal">
+                  <img src="assets/icons/provider_tidal.png" alt="Tidal" />
+                </div>
+                <div class="provider-tile" title="YouTube Music">
+                  <img src="assets/icons/provider_youtube_music.webp" alt="YouTube Music" />
+                </div>
+                <div class="provider-tile" title="Spotify">
+                  <img src="assets/icons/provider_spotify.jpg" alt="Spotify" />
+                </div>
+                <div class="provider-tile provider-local-tile" title="Nhập tệp nhạc từ máy tính">
+                  <svg viewBox="0 0 24 24"><use href="#svg-library-add"></use></svg>
+                </div>
+              </div>
+              <div class="library-import-title">Nhập nhạc hoặc kéo thả tệp (.mp3, .flac, .mochypl) vào đây!</div>
+              <div class="library-import-actions" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+                <button type="button" class="apk-capsule-btn" id="btn-library-import-code">Nhập mã mochypl1:</button>
+                <button type="button" class="apk-capsule-btn" id="btn-library-import-file">Mở tệp .mochypl</button>
+              </div>
+            </div>
+
+            <div class="library-bento-grid">
+              <div class="library-bento-card" data-bento="songs" role="button" tabindex="0">
+                <div class="bento-card-label">Bài hát</div>
+                <div class="bento-card-count" id="bento-count-songs">0</div>
+                <div class="bento-fan-covers" id="bento-fan-songs"></div>
+              </div>
+
+              <div class="library-bento-card" data-bento="playlists" role="button" tabindex="0">
+                <div class="bento-card-label">Danh sách phát</div>
+                <div class="bento-card-count" id="bento-count-playlists">0</div>
+                <div class="bento-fan-covers" id="bento-fan-playlists"></div>
+              </div>
+
+              <div class="library-bento-card" data-bento="albums" role="button" tabindex="0">
+                <div class="bento-card-label">Album</div>
+                <div class="bento-card-count" id="bento-count-albums">0</div>
+              </div>
+
+              <div class="library-bento-card" data-bento="artists" role="button" tabindex="0">
+                <div class="bento-card-label">Nghệ sĩ</div>
+                <div class="bento-card-count" id="bento-count-artists">0</div>
+                <div class="bento-artist-avatars" id="bento-avatars-artists"></div>
+              </div>
+            </div>
+
+            <div class="library-bento-wide" data-bento="recent" role="button" tabindex="0">
+              <div class="bento-card-label">Mới thêm gần đây</div>
+              <div class="bento-card-count" id="bento-count-recent">0</div>
+              <div class="bento-fan-covers wide-fan" id="bento-fan-recent"></div>
+            </div>
+
+            <div class="library-bento-wide" data-bento="liked" role="button" tabindex="0">
+              <div class="bento-card-label">Bài hát yêu thích</div>
+              <div class="bento-card-count" id="bento-count-liked">0</div>
+              <div class="bento-liked-heart">
+                <svg viewBox="0 0 24 24"><use href="#svg-heart-outline"></use></svg>
+              </div>
+              <div class="bento-fan-covers wide-fan" id="bento-fan-liked"></div>
+            </div>
+
+            <!-- Selected Playlist Detail Action Toolbar -->
+            <div class="apk-dark-card active-playlist-bar" id="active-playlist-bar" style="display: none;">
+              <div class="active-playlist-meta">
+                <span class="apk-section-eyebrow">DANH SÁCH PHÁT CỦA BẠN</span>
+                <h2 class="apk-section-title" id="active-playlist-title">Danh sách phát</h2>
+              </div>
+              <div class="active-playlist-buttons">
+                <button type="button" class="apk-white-btn" id="btn-pl-play-all">Phát tất cả</button>
+                <button type="button" class="apk-capsule-btn" id="btn-pl-share-code">Chép mã mochypl1:</button>
+                <button type="button" class="apk-capsule-btn" id="btn-pl-export-file">Xuất .mochypl</button>
+                <button type="button" class="apk-capsule-btn" id="btn-pl-rename">Đổi tên</button>
+                <button type="button" class="apk-capsule-btn" id="btn-pl-delete">Xóa</button>
+                <button type="button" class="apk-capsule-btn" id="btn-pl-back">← Tất cả</button>
+              </div>
+            </div>
+
+            <!-- User Playlists Shelf Grid -->
+            <div class="library-playlists-section" id="library-playlists-section" style="display: none; margin-top: 22px;">
+              <div class="apk-section-head">
+                <h2 class="apk-section-title">Danh sách phát của bạn</h2>
+              </div>
+              <div class="mochy-cards-grid" id="library-playlists-grid"></div>
+            </div>
+
+            <div class="library-tracks-panel" id="library-tracks-panel">
+              <div class="apk-section-head">
+                <h2 class="apk-section-title" id="library-tracks-heading">Bài hát trong thư viện</h2>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                  <button type="button" class="apk-capsule-btn" id="btn-create-playlist">+ Tạo danh sách phát</button>
+                  <button type="button" class="apk-capsule-btn" id="btn-pick-local-files">+ Thêm nhạc trong máy</button>
+                </div>
+              </div>
+              <div class="apk-track-list" id="library-tracks-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: HỒ SƠ MOCHY & CÀI ĐẶT ==================== -->
+        <section class="tab-screen" id="screen-profile">
+          <div id="profile-main-view">
+            <div class="profile-dotted-header" id="profile-dotted-header">
+              <div class="profile-watermark" aria-hidden="true">MOCHY</div>
+              <div class="profile-header-inner">
+                <div class="profile-greeting-row">
+                  <svg class="profile-greeting-mark"><use href="#svg-mochy-mark"></use></svg>
+                  <h1 class="profile-greeting-text" id="profile-greeting-text">Xin chào, duchuy2010!</h1>
+                </div>
+
+                <div class="profile-id-card-wrap" id="profile-id-card-wrap">
+                  <div class="profile-id-card" id="profile-id-card">
+                    <div class="id-card-main">
+                      <div class="id-card-tag-row" id="btn-edit-tag" role="button" tabindex="0" title="Nhấn để đổi mã thẻ ID">
+                        <span id="profile-usr-tag">PROFILE USR#20928256479</span>
+                        <svg class="id-edit-icon"><use href="#svg-edit"></use></svg>
+                      </div>
+                      <div class="id-card-body">
+                        <div class="id-card-avatar-wrap" id="btn-change-avatar" role="button" tabindex="0" title="Nhấn để đổi ảnh đại diện">
+                          <img src="assets/icons/ic_launcher_anime.webp" alt="Avatar" id="profile-card-avatar" />
+                        </div>
+                        <div class="id-card-info">
+                          <div class="id-card-of">ID CARD OF</div>
+                          <div class="id-card-name-row" id="btn-edit-username" role="button" tabindex="0" title="Nhấn để đổi tên">
+                            <span id="profile-card-username">duchuy2010</span>
+                            <svg class="id-edit-icon"><use href="#svg-edit"></use></svg>
+                          </div>
+                          <div class="id-card-joined" id="profile-card-joined">tham gia ngày 8 Th11, 2026</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="id-card-strip">
+                      <span id="profile-strip-text">duchuy2010's CARD  •  duchuy2010</span>
                     </div>
                   </div>
-                  <svg class="custom-chevron"><use href="#svg-chevron-down"></use></svg>
                 </div>
 
-                <div class="custom-icons-drawer" id="custom-icons-drawer">
-                  <div class="apk-card-hairline" style="margin: 14px 0;"></div>
-                  <div class="icon-cat-title">Logo mới</div>
-                  <div class="logo-moi-grid" id="logo-moi-grid"></div>
+                <button type="button" class="profile-pull-toggle" id="btn-toggle-id-card">
+                  <span id="profile-pull-label">thu gọn thẻ ID</span>
+                  <svg class="profile-pull-chevron rotated" id="profile-pull-chevron"><use href="#svg-chevron-down"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="apk-container profile-cards-container">
+              <div class="apk-dark-card listening-time-card">
+                <div class="listening-top-row">
+                  <div class="listening-odometer">
+                    <span class="odo-num" id="listen-hours">0</span><span class="odo-unit">h</span>
+                    <span class="odo-divider"></span>
+                    <span class="odo-num" id="listen-mins">0</span><span class="odo-unit">m</span>
+                  </div>
+                  <div class="listening-label">Tổng thời gian<br/>nghe nhạc</div>
+                </div>
+                <div class="apk-card-hairline"></div>
+                <div class="listening-stats-link" id="btn-view-stats" role="button" tabindex="0">
+                  <span>Xem thống kê</span>
+                  <span>&gt;</span>
                 </div>
               </div>
 
-              <div class="apk-section-divider"></div>
-
-              <!-- Kiểu trang chủ (Mochyy card) -->
-              <div class="custom-section-label">Kiểu trang chủ</div>
-              <div class="home-style-card selected">
-                <div class="home-style-title">Mochyy</div>
-                <div class="home-style-mockup">
-                  <div class="mockup-hero">
-                    <div class="mockup-line w1"></div>
-                    <div class="mockup-line w2"></div>
-                  </div>
-                  <div class="mockup-tiles">
-                    <div class="mockup-tile"></div>
-                    <div class="mockup-tile"></div>
-                    <div class="mockup-tile"></div>
-                  </div>
+              <div class="apk-dark-card version-card" id="btn-open-about-sheet" role="button" tabindex="0">
+                <div>
+                  <div class="version-card-sub">Phiên bản &amp; giới thiệu</div>
+                  <div class="version-card-number" id="profile-version-number">12.3.3</div>
                 </div>
-              </div>
-              <div class="custom-caption">vuốt ngang, rồi chạm vào kiểu bạn muốn dùng</div>
-
-              <div class="apk-section-divider"></div>
-
-              <!-- Ảnh bìa trình phát (Player Cover & Quick Canvas Toggle - 1:1 with PlayerCoverStyles.kt) -->
-              <div class="custom-section-label">Ảnh bìa trình phát &amp; Logo bài hát</div>
-              <div class="apk-dark-card">
-                <div class="blur-header-row" style="margin-bottom:10px;">
-                  <div>
-                    <div class="blur-card-title">Ảnh bìa động (Canvas) &amp; Video nền</div>
-                    <div class="version-card-sub" id="settings-canvas-desc">Đang tắt • Chỉ hiện logo bài hát tĩnh (Không chạy video)</div>
-                  </div>
-                  <button class="mochy-switch" id="switch-settings-canvas" role="switch" aria-checked="false">
-                    <span class="mochy-switch-thumb"></span>
-                  </button>
-                </div>
-                <div class="apk-card-hairline" style="margin: 12px 0;"></div>
-                <div class="bubble-label" style="margin-bottom: 10px;">Kiểu hiển thị logo bài hát</div>
-                <div class="apk-segmented-bar" id="cover-style-segmented" style="margin-bottom: 0; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr);">
-                  <button class="apk-seg-pill active" data-coverstyle="squared">Logo vuông (Squared)</button>
-                  <button class="apk-seg-pill" data-coverstyle="disc">Đĩa nhạc xoay (Disc)</button>
-                  <button class="apk-seg-pill" data-coverstyle="full">Tràn viền (Edge)</button>
-                </div>
+                <button type="button" class="apk-capsule-pill">Giới thiệu</button>
               </div>
 
-              <div class="apk-section-divider"></div>
+              <div class="apk-dark-card modder-card" id="btn-open-modder-repo" role="button" tabindex="0">
+                <div class="modder-card-left">
+                  <img src="assets/icons/mochy_avatar_default.png" alt="Đức Huy" class="modder-avatar" />
+                  <div class="modder-text-col">
+                    <div class="modder-eyebrow">Người chỉnh sửa &amp; Việt hóa</div>
+                    <div class="modder-name">Đức Huy</div>
+                    <div class="modder-sub">@buiduchuy2010qn-prog • Android, Windows, Linux (OTA)</div>
+                  </div>
+                </div>
+                <button type="button" class="apk-capsule-pill">Tác giả</button>
+              </div>
 
-              <!-- Làm mờ (Blur) — Exact 1:1 with media_1794147562686_e6f51cd9.jpg -->
-              <div class="apk-dark-card blur-main-card">
-                <div class="blur-header-row">
-                  <div class="blur-title-group">
-                    <span class="blur-card-title">Làm mờ (Blur)</span>
-                    <button class="blur-reset-btn" id="btn-reset-blur" title="Đặt lại mặc định">
-                      <svg viewBox="0 0 24 24"><use href="#svg-reset"></use></svg>
+              <div class="apk-dark-card dev-card" id="btn-open-contributors" role="button" tabindex="0">
+                <div class="dev-avatars-stack" id="dev-avatars-stack">
+                  <img src="assets/icons/mochy_avatar_default.png" alt="Đức Huy" />
+                  <img src="assets/icons/mochy_discord.png" alt="mochy" />
+                  <img src="assets/icons/dev_keycii.jpg" alt="key" />
+                </div>
+                <div class="dev-card-label">gặp gỡ nhà phát triển &amp; cộng tác viên :3</div>
+              </div>
+
+              <div class="profile-section-heading">Cài đặt</div>
+              <div class="apk-dark-card open-settings-row" id="btn-open-settings-view" role="button" tabindex="0">
+                <div class="settings-circle-icon">
+                  <svg viewBox="0 0 24 24"><use href="#svg-gear"></use></svg>
+                </div>
+                <span class="open-settings-label">Mở cài đặt</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-Screen: Tùy biến & Cài đặt -->
+          <div id="profile-settings-view" style="display: none;">
+            <div class="apk-container settings-sub-container">
+              <div class="subsettings-top-row">
+                <button type="button" class="subsettings-back-btn" id="btn-back-to-profile" aria-label="Quay lại hồ sơ">
+                  <svg viewBox="0 0 24 24"><use href="#svg-chevron-left"></use></svg>
+                </button>
+                <h1 class="subsettings-title">Tùy biến &amp; Cài đặt</h1>
+              </div>
+
+              <div class="apk-segmented-bar" id="settings-subtab-bar" style="margin-bottom: 22px;">
+                <button type="button" class="apk-seg-pill active" data-subtab="customisation">Tùy biến giao diện</button>
+                <button type="button" class="apk-seg-pill" data-subtab="audiolab">Phòng thí nghiệm âm thanh (EQ)</button>
+                <button type="button" class="apk-seg-pill" data-subtab="windows">Windows &amp; Phím tắt</button>
+                <button type="button" class="apk-seg-pill" data-subtab="ota">Cập nhật tự động (OTA)</button>
+              </div>
+
+              <!-- SUBTAB 1: TÙY BIẾN GIAO DIỆN -->
+              <div class="settings-subpane active" id="subpane-customisation">
+                <div class="custom-section-label">Biểu tượng ứng dụng</div>
+                <div class="apk-dark-card custom-icons-card">
+                  <div class="custom-icons-header" id="btn-toggle-icons-drawer" role="button" tabindex="0">
+                    <div class="custom-current-icon-row">
+                      <img src="assets/icons/mochy_avatar_default.png" alt="Current Icon" id="current-app-icon-preview" />
+                      <div>
+                        <div class="custom-icon-title" id="current-app-icon-title">Mochy Mặc định</div>
+                        <div class="custom-icon-sub">Logo mới • Nhấn để đổi biểu tượng ứng dụng &amp; khay hệ thống</div>
+                      </div>
+                    </div>
+                    <svg class="custom-chevron"><use href="#svg-chevron-down"></use></svg>
+                  </div>
+
+                  <div class="custom-icons-drawer" id="custom-icons-drawer">
+                    <div class="apk-card-hairline" style="margin: 14px 0;"></div>
+                    <div class="icon-cat-title">Logo mới</div>
+                    <div class="logo-moi-grid" id="logo-moi-grid"></div>
+                  </div>
+                </div>
+
+                <div class="apk-section-divider"></div>
+
+                <div class="custom-section-label">Kiểu trang chủ</div>
+                <div class="home-style-card selected">
+                  <div class="home-style-title">Mochyy</div>
+                  <div class="home-style-mockup">
+                    <div class="mockup-hero">
+                      <div class="mockup-line w1"></div>
+                      <div class="mockup-line w2"></div>
+                    </div>
+                    <div class="mockup-tiles">
+                      <div class="mockup-tile"></div>
+                      <div class="mockup-tile"></div>
+                      <div class="mockup-tile"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="custom-caption">giữ nguyên phong cách Mochy thuần tối (Pure Black) đồng bộ trên Windows</div>
+
+                <div class="apk-section-divider"></div>
+
+                <div class="custom-section-label">Ảnh bìa trình phát &amp; Logo bài hát</div>
+                <div class="apk-dark-card">
+                  <div class="blur-header-row" style="margin-bottom:10px;">
+                    <div>
+                      <div class="blur-card-title">Ảnh bìa động (Canvas) &amp; Video nền</div>
+                      <div class="version-card-sub" id="settings-canvas-desc">Đang tắt • Chỉ hiện logo bài hát tĩnh (Không chạy video)</div>
+                    </div>
+                    <button type="button" class="mochy-switch" id="switch-settings-canvas" role="switch" aria-checked="false">
+                      <span class="mochy-switch-thumb"></span>
                     </button>
                   </div>
-                  <button class="mochy-switch active" id="switch-blur-master" role="switch" aria-checked="true">
-                    <span class="mochy-switch-thumb"></span>
-                  </button>
+                  <div class="apk-card-hairline" style="margin: 12px 0;"></div>
+                  <div class="bubble-label" style="margin-bottom: 10px;">Kiểu hiển thị logo bài hát</div>
+                  <div class="apk-segmented-bar" id="cover-style-segmented" style="margin-bottom: 0; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr);">
+                    <button type="button" class="apk-seg-pill active" data-coverstyle="squared">Logo vuông (Squared)</button>
+                    <button type="button" class="apk-seg-pill" data-coverstyle="disc">Đĩa nhạc xoay (Disc)</button>
+                    <button type="button" class="apk-seg-pill" data-coverstyle="full">Tràn viền (Edge)</button>
+                  </div>
                 </div>
 
-                <div class="blur-body-split">
-                  <div class="blur-left-bubbles">
-                    <!-- Bubble 1: Progressive Blur -->
-                    <div class="blur-inner-bubble">
-                      <span class="bubble-label">Làm mờ chuyển sắc (Progressive blur)</span>
-                      <button class="mochy-switch small active" id="switch-progressive-blur" role="switch" aria-checked="true">
-                        <span class="mochy-switch-thumb"></span>
+                <div class="apk-section-divider"></div>
+
+                <div class="apk-dark-card blur-main-card">
+                  <div class="blur-header-row">
+                    <div class="blur-title-group">
+                      <span class="blur-card-title">Làm mờ (Blur)</span>
+                      <button type="button" class="blur-reset-btn" id="btn-reset-blur" title="Đặt lại mặc định">
+                        <svg viewBox="0 0 24 24"><use href="#svg-reset"></use></svg>
                       </button>
                     </div>
+                    <button type="button" class="mochy-switch active" id="switch-blur-master" role="switch" aria-checked="true">
+                      <span class="mochy-switch-thumb"></span>
+                    </button>
+                  </div>
 
-                    <!-- Bubble 2: Chất lượng làm mờ (Thấp / Cao) -->
-                    <div class="blur-inner-bubble column-bubble">
-                      <span class="bubble-label">Chất lượng làm mờ</span>
-                      <div class="quality-segmented" id="blur-quality-segmented">
-                        <button class="quality-seg-btn" data-quality="low">Thấp</button>
-                        <button class="quality-seg-btn active" data-quality="high">Cao</button>
+                  <div class="blur-body-split">
+                    <div class="blur-left-bubbles">
+                      <div class="blur-inner-bubble">
+                        <span class="bubble-label">Làm mờ chuyển sắc (Progressive blur)</span>
+                        <button type="button" class="mochy-switch small active" id="switch-progressive-blur" role="switch" aria-checked="true">
+                          <span class="mochy-switch-thumb"></span>
+                        </button>
+                      </div>
+
+                      <div class="blur-inner-bubble column-bubble">
+                        <span class="bubble-label">Chất lượng làm mờ</span>
+                        <div class="quality-segmented" id="blur-quality-segmented">
+                          <button type="button" class="quality-seg-btn" data-quality="low">Thấp</button>
+                          <button type="button" class="quality-seg-btn active" data-quality="high">Cao</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="blur-preview-card" id="blur-live-preview">
+                      <div class="blur-preview-hero">
+                        <span class="preview-dot"></span>
+                        <span class="preview-pill"></span>
+                      </div>
+                      <div class="blur-preview-rows">
+                        <div class="preview-row"><span class="sq"></span><div class="ln"><i class="l1"></i><i class="l2"></i></div></div>
+                        <div class="preview-row"><span class="sq"></span><div class="ln"><i class="l1"></i><i class="l2"></i></div></div>
+                        <div class="preview-row"><span class="sq"></span><div class="ln"><i class="l1"></i></div></div>
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <!-- Right Preview Card (Gradient Glass Mockup) -->
-                  <div class="blur-preview-card" id="blur-live-preview">
-                    <div class="blur-preview-hero">
-                      <span class="preview-dot"></span>
-                      <span class="preview-pill"></span>
+                <div class="apk-dark-card blur-slider-card">
+                  <div class="blur-slider-top">
+                    <span class="blur-card-title">Độ mạnh làm mờ</span>
+                    <span class="blur-px-value" id="blur-strength-label">25px</span>
+                  </div>
+                  <input type="range" min="10" max="50" value="25" class="mochy-white-slider" id="slider-blur-strength" />
+                  <div class="blur-slider-ticks">
+                    <span>10px</span>
+                    <span>50px</span>
+                  </div>
+                </div>
+
+                <div class="apk-dark-card component-blur-card">
+                  <div class="blur-header-row">
+                    <span class="blur-card-title">Làm mờ thành phần</span>
+                    <button type="button" class="mochy-switch active" id="switch-component-blur" role="switch" aria-checked="true">
+                      <span class="mochy-switch-thumb"></span>
+                    </button>
+                  </div>
+                  <div class="component-blur-body">
+                    <p class="component-blur-desc">Lời bài hát, phóng to ảnh bìa, tiêu đề, menu và chuyển trang</p>
+                    <div class="component-blur-preview">
+                      <div class="glowing-orb" id="component-blur-orb"></div>
                     </div>
-                    <div class="blur-preview-rows">
-                      <div class="preview-row"><span class="sq"></span><div class="ln"><i class="l1"></i><i class="l2"></i></div></div>
-                      <div class="preview-row"><span class="sq"></span><div class="ln"><i class="l1"></i><i class="l2"></i></div></div>
-                      <div class="preview-row"><span class="sq"></span><div class="ln"><i class="l1"></i></div></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SUBTAB 2: PHÒNG THÍ NGHIỆM ÂM THANH (EQ) -->
+              <div class="settings-subpane" id="subpane-audiolab" style="display: none;">
+                <div class="apk-dark-card">
+                  <div class="blur-header-row">
+                    <div>
+                      <div class="blur-card-title">Bộ chỉnh âm 5 băng tần &amp; Bass Boost</div>
+                      <div class="version-card-sub">Xử lý âm thanh trực tiếp bằng WebAudio DSP (cả nhạc YouTube &amp; nhạc Offline)</div>
+                    </div>
+                    <button type="button" class="mochy-switch active" id="switch-eq-enabled" role="switch" aria-checked="true">
+                      <span class="mochy-switch-thumb"></span>
+                    </button>
+                  </div>
+                  <div class="apk-pill-bar" id="eq-presets-bar" style="margin: 18px 0;">
+                    <button type="button" class="apk-pill active" data-preset="flat">Phẳng (Mặc định)</button>
+                    <button type="button" class="apk-pill" data-preset="bass">Tăng Bass</button>
+                    <button type="button" class="apk-pill" data-preset="pop">Nhạc Trẻ / Pop</button>
+                    <button type="button" class="apk-pill" data-preset="rock">Rock / Remix</button>
+                    <button type="button" class="apk-pill" data-preset="vocal">Trữ Tình / Vocal</button>
+                    <button type="button" class="apk-pill" data-preset="lofi">Lofi Ấm Áp</button>
+                  </div>
+                  <div class="eq-bands-row">
+                    <div class="eq-band-col">
+                      <span class="eq-val" id="eq-val-0">0 dB</span>
+                      <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="0" />
+                      <span class="eq-freq">60Hz</span>
+                    </div>
+                    <div class="eq-band-col">
+                      <span class="eq-val" id="eq-val-1">0 dB</span>
+                      <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="1" />
+                      <span class="eq-freq">230Hz</span>
+                    </div>
+                    <div class="eq-band-col">
+                      <span class="eq-val" id="eq-val-2">0 dB</span>
+                      <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="2" />
+                      <span class="eq-freq">910Hz</span>
+                    </div>
+                    <div class="eq-band-col">
+                      <span class="eq-val" id="eq-val-3">0 dB</span>
+                      <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="3" />
+                      <span class="eq-freq">3.6kHz</span>
+                    </div>
+                    <div class="eq-band-col">
+                      <span class="eq-val" id="eq-val-4">0 dB</span>
+                      <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="4" />
+                      <span class="eq-freq">14kHz</span>
+                    </div>
+                    <div class="eq-band-col">
+                      <span class="eq-val" id="eq-val-bass">0 dB</span>
+                      <input type="range" min="0" max="15" step="1" value="0" id="eq-bass-slider" />
+                      <span class="eq-freq">Bass</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Độ mạnh làm mờ (10px - 50px) -->
-              <div class="apk-dark-card blur-slider-card">
-                <div class="blur-slider-top">
-                  <span class="blur-card-title">Độ mạnh làm mờ</span>
-                  <span class="blur-px-value" id="blur-strength-label">25px</span>
+              <!-- SUBTAB 3: WINDOWS & PHÍM TẮT -->
+              <div class="settings-subpane" id="subpane-windows" style="display: none;">
+                <div class="apk-dark-card">
+                  <div class="blur-header-row" style="margin-bottom: 12px;">
+                    <div>
+                      <div class="blur-card-title">Bố cục giao diện Windows</div>
+                      <div class="version-card-sub">Chọn bố cục chuẩn máy tính Windows (Thanh bên + Thanh phát đáy) hoặc kiểu viên thuốc nổi</div>
+                    </div>
+                  </div>
+                  <div class="apk-segmented-bar" id="layout-mode-segmented" style="margin-bottom: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr;">
+                    <button type="button" class="apk-seg-pill active" data-layout="desktop">Chuẩn Windows (Thanh bên + Thanh đáy)</button>
+                    <button type="button" class="apk-seg-pill" data-layout="floating">Nổi gọn (Kiểu APK)</button>
+                  </div>
                 </div>
-                <input type="range" min="10" max="50" value="25" class="mochy-white-slider" id="slider-blur-strength" />
-                <div class="blur-slider-ticks">
-                  <span>10px</span>
-                  <span>50px</span>
+
+                <div class="apk-dark-card">
+                  <div class="blur-header-row" style="margin-bottom: 14px;">
+                    <div>
+                      <div class="blur-card-title">Thu xuống khay hệ thống khi bấm Đóng (✕)</div>
+                      <div class="version-card-sub">Nhạc tiếp tục phát nền ở System Tray Windows; bật chuột phải biểu tượng khay để thoát hẳn</div>
+                    </div>
+                    <button type="button" class="mochy-switch active" id="switch-win-close-to-tray" role="switch" aria-checked="true">
+                      <span class="mochy-switch-thumb"></span>
+                    </button>
+                  </div>
+                  <div class="apk-card-hairline" style="margin: 12px 0;"></div>
+                  <div class="blur-header-row" style="margin-bottom: 0;">
+                    <div>
+                      <div class="blur-card-title">Chiếm phím Media toàn cục (Global Media Keys)</div>
+                      <div class="version-card-sub">Mặc định dùng Windows SMTC để hiện bìa nhạc &amp; điều khiển; bật mục này nếu muốn ép phím bàn phím chỉ dành cho Mochy</div>
+                    </div>
+                    <button type="button" class="mochy-switch" id="switch-win-global-keys" role="switch" aria-checked="false">
+                      <span class="mochy-switch-thumb"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="apk-dark-card">
+                  <div class="blur-card-title" style="margin-bottom: 12px;">Phím tắt bàn phím &amp; Chuột Windows</div>
+                  <div class="shortcuts-grid">
+                    <div class="shortcut-row"><span>Phát / Tạm dừng</span><kbd class="mochy-kbd">Space</kbd></div>
+                    <div class="shortcut-row"><span>Tìm kiếm nhanh</span><kbd class="mochy-kbd">Ctrl + K</kbd></div>
+                    <div class="shortcut-row"><span>Bài tiếp / Bài trước</span><kbd class="mochy-kbd">Ctrl + → / ←</kbd></div>
+                    <div class="shortcut-row"><span>Tua nhanh / Lùi 5 giây</span><kbd class="mochy-kbd">→ / ←</kbd></div>
+                    <div class="shortcut-row"><span>Tăng / Giảm âm lượng</span><kbd class="mochy-kbd">Ctrl + ↑ / ↓</kbd></div>
+                    <div class="shortcut-row"><span>Tắt / Bật tiếng</span><kbd class="mochy-kbd">M</kbd></div>
+                    <div class="shortcut-row"><span>Mở Lời bài hát / Hàng đợi</span><kbd class="mochy-kbd">Ctrl + L / Q</kbd></div>
+                    <div class="shortcut-row"><span>Thu gọn Thanh bên</span><kbd class="mochy-kbd">Ctrl + B</kbd></div>
+                    <div class="shortcut-row"><span>Mở / Đóng Trình phát lớn</span><kbd class="mochy-kbd">F11</kbd></div>
+                    <div class="shortcut-row"><span>Quay lại / Tiến trang</span><kbd class="mochy-kbd">Alt + ← / →</kbd></div>
+                    <div class="shortcut-row"><span>Chỉnh âm lượng nhanh</span><kbd class="mochy-kbd">Cuộn chuột ở Loa</kbd></div>
+                    <div class="shortcut-row"><span>Menu tùy chọn bài hát</span><kbd class="mochy-kbd">Chuột phải</kbd></div>
+                  </div>
                 </div>
               </div>
 
-              <!-- Làm mờ thành phần -->
-              <div class="apk-dark-card component-blur-card">
-                <div class="blur-header-row">
-                  <span class="blur-card-title">Làm mờ thành phần</span>
-                  <button class="mochy-switch active" id="switch-component-blur" role="switch" aria-checked="true">
-                    <span class="mochy-switch-thumb"></span>
-                  </button>
-                </div>
-                <div class="component-blur-body">
-                  <p class="component-blur-desc">Lời bài hát, phóng to ảnh bìa, tiêu đề, menu và chuyển trang</p>
-                  <div class="component-blur-preview">
-                    <div class="glowing-orb" id="component-blur-orb"></div>
+              <!-- SUBTAB 4: CẬP NHẬT TỰ ĐỘNG (OTA) -->
+              <div class="settings-subpane" id="subpane-ota" style="display: none;">
+                <div class="apk-dark-card">
+                  <div class="version-card-sub">Phiên bản hiện tại trên máy tính</div>
+                  <div class="version-card-number" id="settings-ota-ver">12.3.3</div>
+                  <p class="component-blur-desc" id="settings-ota-status" style="margin: 10px 0 18px 0;">
+                    Tự động kiểm tra bản cập nhật mới từ GitHub Releases khi khởi động ứng dụng và hỗ trợ cài đè giữ nguyên dữ liệu.
+                  </p>
+                  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                    <button type="button" class="apk-white-btn" id="btn-settings-check-ota">Kiểm tra cập nhật ngay</button>
+                    <button type="button" class="apk-capsule-pill" id="btn-settings-open-releases">Mở trang GitHub Releases</button>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- SUBTAB 2: PHÒNG THÍ NGHIỆM ÂM THANH (EQ) -->
-            <div class="settings-subpane" id="subpane-audiolab" style="display: none;">
-              <div class="apk-dark-card">
-                <div class="blur-header-row">
-                  <div>
-                    <div class="blur-card-title">Bộ chỉnh âm 5 băng tần &amp; Bass Boost</div>
-                    <div class="version-card-sub">Xử lý âm thanh trực tiếp bằng WebAudio DSP</div>
-                  </div>
-                  <button class="mochy-switch active" id="switch-eq-enabled" role="switch" aria-checked="true">
-                    <span class="mochy-switch-thumb"></span>
-                  </button>
-                </div>
-                <div class="apk-pill-bar" id="eq-presets-bar" style="margin: 18px 0;">
-                  <button class="apk-pill active" data-preset="flat">Phẳng (Mặc định)</button>
-                  <button class="apk-pill" data-preset="bass">Tăng Bass</button>
-                  <button class="apk-pill" data-preset="pop">Nhạc Trẻ / Pop</button>
-                  <button class="apk-pill" data-preset="rock">Rock / Remix</button>
-                  <button class="apk-pill" data-preset="vocal">Trữ Tình / Vocal</button>
-                  <button class="apk-pill" data-preset="lofi">Lofi Ấm Áp</button>
-                </div>
-                <div class="eq-bands-row">
-                  <div class="eq-band-col">
-                    <span class="eq-val" id="eq-val-0">0 dB</span>
-                    <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="0" />
-                    <span class="eq-freq">60Hz</span>
-                  </div>
-                  <div class="eq-band-col">
-                    <span class="eq-val" id="eq-val-1">0 dB</span>
-                    <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="1" />
-                    <span class="eq-freq">230Hz</span>
-                  </div>
-                  <div class="eq-band-col">
-                    <span class="eq-val" id="eq-val-2">0 dB</span>
-                    <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="2" />
-                    <span class="eq-freq">910Hz</span>
-                  </div>
-                  <div class="eq-band-col">
-                    <span class="eq-val" id="eq-val-3">0 dB</span>
-                    <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="3" />
-                    <span class="eq-freq">3.6kHz</span>
-                  </div>
-                  <div class="eq-band-col">
-                    <span class="eq-val" id="eq-val-4">0 dB</span>
-                    <input type="range" min="-12" max="12" step="1" value="0" class="eq-slider" data-band="4" />
-                    <span class="eq-freq">14kHz</span>
-                  </div>
-                  <div class="eq-band-col">
-                    <span class="eq-val" id="eq-val-bass">0 dB</span>
-                    <input type="range" min="0" max="15" step="1" value="0" id="eq-bass-slider" />
-                    <span class="eq-freq">Bass</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- SUBTAB 3: CẬP NHẬT TỰ ĐỘNG (OTA) -->
-            <div class="settings-subpane" id="subpane-ota" style="display: none;">
-              <div class="apk-dark-card">
-                <div class="version-card-sub">Phiên bản hiện tại trên máy tính</div>
-                <div class="version-card-number" id="settings-ota-ver">8.8.0</div>
-                <p class="component-blur-desc" id="settings-ota-status" style="margin: 10px 0 18px 0;">
-                  Tự động kiểm tra bản cập nhật mới từ GitHub Releases khi khởi động ứng dụng và hỗ trợ cài đè giữ nguyên dữ liệu.
-                </p>
-                <div style="display:flex;gap:12px;flex-wrap:wrap;">
-                  <button class="apk-white-btn" id="btn-settings-check-ota">Kiểm tra cập nhật ngay</button>
-                  <button class="apk-capsule-pill" id="btn-settings-open-releases">Mở trang GitHub Releases</button>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
 
-    <!-- ==================== FLOATING FROSTED GLASS BOTTOM CHROME (1:1 APK) ==================== -->
+      <!-- RIGHT DOCKED LYRICS / QUEUE SIDE PANEL -->
+      <aside class="desktop-side-panel" id="desktop-side-panel" style="display: none;" aria-label="Lời bài hát và hàng đợi">
+        <div class="side-panel-header">
+          <div class="lyrics-pane-tabs">
+            <button type="button" class="lyrics-tab-btn active" id="side-tab-lyrics">Lời bài hát</button>
+            <button type="button" class="lyrics-tab-btn" id="side-tab-queue">Tiếp theo</button>
+          </div>
+          <button type="button" class="win-tool-btn" id="btn-close-side-panel" title="Đóng bảng bên (Esc)" aria-label="Đóng bảng bên">
+            <svg viewBox="0 0 10 10" style="width:11px;height:11px;"><use href="#svg-win-close"></use></svg>
+          </button>
+        </div>
+
+        <div class="side-panel-tools" id="side-lyrics-tools">
+          <button type="button" class="lyrics-tool-pill" id="btn-side-lyrics-minus" title="Chỉnh sớm -0.5s">-0.5s</button>
+          <button type="button" class="lyrics-tool-pill" id="btn-side-lyrics-plus" title="Chỉnh trễ +0.5s">+0.5s</button>
+          <button type="button" class="lyrics-tool-pill" id="btn-side-lyrics-translate" title="Dịch lời bài hát sang Tiếng Việt">Dịch VI</button>
+          <span class="lyrics-badge" id="side-lyrics-badge">LRCLIB</span>
+        </div>
+
+        <div class="side-panel-tools" id="side-queue-tools" style="display: none;">
+          <span class="version-card-sub" id="side-queue-count">0 bài trong hàng đợi</span>
+          <button type="button" class="lyrics-tool-pill" id="btn-side-queue-clear" title="Xóa hàng đợi tiếp theo">Xóa hàng đợi</button>
+        </div>
+
+        <div class="side-panel-scroll" id="side-lyrics-box">
+          <div class="lyrics-placeholder">Chọn một bài hát để hiển thị lời bài hát đồng bộ tại đây.</div>
+        </div>
+        <div class="side-panel-scroll" id="side-queue-box" style="display: none;"></div>
+      </aside>
+    </div>
+
+    <!-- ==================== PERSISTENT WINDOWS BOTTOM DOCKED PLAYER BAR ==================== -->
+    <footer class="desktop-playerbar" id="mochy-desktop-playerbar" aria-label="Trình phát nhạc">
+      <div class="desktop-bar-left">
+        <div class="desktop-bar-track" id="desktop-player-expand" role="button" tabindex="0" title="Mở trình phát toàn màn hình (F11)">
+          <div class="desktop-bar-cover-wrap">
+            <img src="assets/icons/mochy_play_dark.png" alt="Cover" id="bar-cover-img" />
+          </div>
+          <div class="desktop-bar-meta">
+            <div class="desktop-bar-title-row">
+              <span class="desktop-bar-title" id="bar-title">Chưa phát bài hát</span>
+              <span class="desktop-bar-badge" id="bar-format-badge">YOUTUBE • HQ</span>
+            </div>
+            <div class="desktop-bar-artist" id="bar-artist">Chọn bài hát bất kỳ để thưởng thức</div>
+          </div>
+        </div>
+        <button type="button" class="bar-icon-btn" id="btn-bar-like" title="Yêu thích" aria-label="Yêu thích">
+          <svg viewBox="0 0 24 24" id="svg-bar-like-icon"><use href="#svg-heart-outline"></use></svg>
+        </button>
+        <button type="button" class="bar-icon-btn" id="btn-bar-more" title="Menu &amp; Chia sẻ bài hát" aria-label="Menu bài hát">
+          <svg viewBox="0 0 24 24"><use href="#svg-more-horiz"></use></svg>
+        </button>
+      </div>
+
+      <div class="desktop-bar-center">
+        <div class="desktop-bar-transport">
+          <button type="button" class="bar-icon-btn small" id="btn-bar-shuffle" title="Phát ngẫu nhiên" aria-label="Phát ngẫu nhiên">
+            <svg viewBox="0 0 24 24"><use href="#svg-shuffle"></use></svg>
+          </button>
+          <button type="button" class="bar-icon-btn" id="btn-bar-prev" title="Bài trước (Ctrl+Left)" aria-label="Bài trước">
+            <svg viewBox="0 0 24 24"><use href="#svg-prev"></use></svg>
+          </button>
+          <button type="button" class="bar-play-circle" id="btn-bar-play" title="Phát / Tạm dừng (Space)" aria-label="Phát hoặc tạm dừng">
+            <svg viewBox="0 0 24 24" id="svg-bar-play-icon"><use href="#svg-play"></use></svg>
+          </button>
+          <button type="button" class="bar-icon-btn" id="btn-bar-next" title="Bài tiếp theo (Ctrl+Right)" aria-label="Bài tiếp theo">
+            <svg viewBox="0 0 24 24"><use href="#svg-next"></use></svg>
+          </button>
+          <button type="button" class="bar-icon-btn small" id="btn-bar-repeat" title="Lặp lại (Tắt / Toàn bộ / 1 bài)" aria-label="Lặp lại">
+            <svg viewBox="0 0 24 24"><use href="#svg-repeat"></use></svg>
+          </button>
+        </div>
+
+        <div class="desktop-bar-scrubber">
+          <span class="desktop-bar-time" id="bar-time-cur">0:00</span>
+          <div class="desktop-bar-progress-wrap">
+            <div class="apk-progress-pill-bar" style="height: 5px;">
+              <div class="apk-progress-pill-fill" id="bar-progress-fill"></div>
+            </div>
+            <input type="range" min="0" max="1000" value="0" class="player-hidden-range" id="bar-seek-slider" aria-label="Thanh tua bài hát" />
+          </div>
+          <span class="desktop-bar-time" id="bar-time-dur">0:00</span>
+        </div>
+      </div>
+
+      <div class="desktop-bar-right">
+        <button type="button" class="bar-icon-btn small" id="btn-bar-lyrics" title="Lời bài hát (Ctrl+L)" aria-label="Lời bài hát">
+          <svg viewBox="0 0 24 24"><use href="#svg-lyrics"></use></svg>
+        </button>
+        <button type="button" class="bar-icon-btn small" id="btn-bar-queue" title="Danh sách chờ (Ctrl+Q)" aria-label="Danh sách chờ">
+          <svg viewBox="0 0 24 24"><use href="#svg-queue"></use></svg>
+        </button>
+        <button type="button" class="bar-icon-btn small" id="btn-bar-eq" title="Bộ chỉnh âm (AudioLab EQ)" aria-label="Bộ chỉnh âm">
+          <svg viewBox="0 0 24 24"><use href="#svg-equalizer"></use></svg>
+        </button>
+        <div class="desktop-bar-volume" id="bar-volume-zone" title="Cuộn chuột để chỉnh âm lượng">
+          <button type="button" class="bar-icon-btn small" id="btn-bar-mute" title="Tắt / Bật tiếng (M)" aria-label="Tắt hoặc bật tiếng">
+            <svg viewBox="0 0 24 24" id="svg-bar-vol-icon"><use href="#svg-volume"></use></svg>
+          </button>
+          <input type="range" min="0" max="100" value="90" class="mochy-white-slider desktop-vol-slider" id="bar-volume-slider" aria-label="Âm lượng" />
+        </div>
+        <button type="button" class="bar-icon-btn small" id="btn-bar-expand" title="Mở trình phát lớn (F11)" aria-label="Mở trình phát toàn màn hình">
+          <svg viewBox="0 0 24 24"><use href="#svg-fullscreen"></use></svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- ==================== FLOATING FROSTED GLASS BOTTOM CHROME (APK MODE) ==================== -->
     <div class="mochy-bottom-chrome" id="mochy-bottom-chrome">
-      <!-- Floating Frosted Glass Mini-Player Pill -->
       <div class="mochy-mini-player" id="mochy-mini-player">
         <div class="mini-player-left" id="mini-player-expand">
           <div class="mini-cover-wrap">
@@ -715,13 +1024,13 @@
           </div>
         </div>
         <div class="mini-player-actions">
-          <button class="mini-icon-btn" id="btn-mini-play" title="Phát / Tạm dừng">
+          <button type="button" class="mini-icon-btn" id="btn-mini-play" title="Phát / Tạm dừng">
             <svg viewBox="0 0 24 24" id="svg-mini-play-icon"><use href="#svg-play"></use></svg>
           </button>
-          <button class="mini-icon-btn" id="btn-mini-next" title="Bài tiếp theo">
+          <button type="button" class="mini-icon-btn" id="btn-mini-next" title="Bài tiếp theo">
             <svg viewBox="0 0 24 24"><use href="#svg-next"></use></svg>
           </button>
-          <button class="mini-icon-btn" id="btn-mini-more" title="Tùy chọn & Chia sẻ bài hát">
+          <button type="button" class="mini-icon-btn" id="btn-mini-more" title="Tùy chọn &amp; Chia sẻ bài hát">
             <svg viewBox="0 0 24 24"><use href="#svg-more-horiz"></use></svg>
           </button>
         </div>
@@ -730,27 +1039,26 @@
         </div>
       </div>
 
-      <!-- Floating Frosted Glass 4-Tab Bottom Navigation Pill -->
-      <nav class="mochy-nav-pill" id="mochy-nav-pill" aria-label="Điều hướng chính">
-        <button class="nav-pill-item active" data-tab="home" title="Trang chủ">
+      <nav class="mochy-nav-pill" id="mochy-nav-pill" aria-label="Điều hướng nổi">
+        <button type="button" class="nav-pill-item active" data-tab="home" title="Trang chủ">
           <span class="nav-pill-bubble">
             <svg class="icon-outline"><use href="#svg-home-outline"></use></svg>
             <svg class="icon-filled"><use href="#svg-home-filled"></use></svg>
           </span>
         </button>
-        <button class="nav-pill-item" data-tab="search" title="Tìm kiếm">
+        <button type="button" class="nav-pill-item" data-tab="search" title="Tìm kiếm">
           <span class="nav-pill-bubble">
             <svg class="icon-outline"><use href="#svg-search-outline"></use></svg>
             <svg class="icon-filled"><use href="#svg-search-filled"></use></svg>
           </span>
         </button>
-        <button class="nav-pill-item" data-tab="library" title="Thư viện">
+        <button type="button" class="nav-pill-item" data-tab="library" title="Thư viện">
           <span class="nav-pill-bubble">
             <svg class="icon-outline"><use href="#svg-library-outline"></use></svg>
             <svg class="icon-filled"><use href="#svg-library-filled"></use></svg>
           </span>
         </button>
-        <button class="nav-pill-item" data-tab="profile" title="Hồ sơ Mochy & Cài đặt">
+        <button type="button" class="nav-pill-item" data-tab="profile" title="Hồ sơ Mochy &amp; Cài đặt">
           <span class="nav-pill-bubble">
             <svg class="icon-outline"><use href="#svg-nav-mochy-outline"></use></svg>
             <svg class="icon-filled"><use href="#svg-nav-mochy-filled"></use></svg>
@@ -759,14 +1067,13 @@
       </nav>
     </div>
 
-    <!-- ==================== EXPANDABLE FULL-SCREEN PLAYER SHEET (1:1 APK) ==================== -->
+    <!-- ==================== EXPANDABLE FULL-SCREEN PLAYER SHEET ==================== -->
     <div class="mochy-player-sheet" id="mochy-player-sheet" style="display: none;">
       <div class="player-sheet-backdrop" id="player-sheet-backdrop"></div>
       <div class="player-sheet-content">
         <div class="sheet-drag-handle" style="margin-bottom: 10px;"></div>
-        <!-- Player Top Bar -->
         <div class="player-top-bar">
-          <button class="player-top-btn" id="btn-collapse-player" title="Thu nhỏ trình phát">
+          <button type="button" class="player-top-btn" id="btn-collapse-player" title="Thu nhỏ trình phát (Esc)">
             <svg viewBox="0 0 24 24"><use href="#svg-chevron-down"></use></svg>
           </button>
           <div class="player-top-center">
@@ -774,16 +1081,15 @@
             <span class="player-source-sub" id="player-source-sub">Chỉ hiện logo bài hát tĩnh • Không quảng cáo</span>
           </div>
           <div class="player-top-right" style="display:flex;gap:8px;align-items:center;">
-            <button class="apk-capsule-pill" id="btn-player-quick-canvas" style="padding:7px 14px;font-size:12px;" title="Bật / Tắt ảnh bìa động nhanh">
+            <button type="button" class="apk-capsule-pill" id="btn-player-quick-canvas" style="padding:7px 14px;font-size:12px;" title="Bật / Tắt ảnh bìa động nhanh">
               Bật video / ảnh động
             </button>
-            <button class="player-top-btn" id="btn-player-more" title="Menu bài hát & Chia sẻ (⋯)">
+            <button type="button" class="player-top-btn" id="btn-player-more" title="Menu bài hát &amp; Chia sẻ (⋯)">
               <svg viewBox="0 0 24 24"><use href="#svg-more-horiz"></use></svg>
             </button>
           </div>
         </div>
 
-        <!-- Player Main Split (Left: APK Native Artwork + Controls + Ticker, Right: Synced Lyrics & Queue) -->
         <div class="player-main-grid">
           <div class="player-art-column">
             <div class="player-artwork-box cover-style-squared" id="player-artwork-box">
@@ -792,110 +1098,100 @@
               <div class="disc-center-hole" id="disc-center-hole"></div>
             </div>
 
-            <!-- SongInfoRow.kt + StreamFormatBadge.kt Replica (1:1 with media_1794150884409_44ebe445.jpg) -->
             <div class="player-meta-row">
               <div class="player-meta-text">
                 <div class="player-title-badge-row">
                   <h2 class="player-full-title" id="player-full-title">Chưa phát bài hát</h2>
-                  <span class="stream-format-badge" id="player-format-badge">FLAC • 384,0 KHz</span>
+                  <span class="stream-format-badge" id="player-format-badge">YOUTUBE • HQ</span>
                 </div>
                 <p class="player-full-artist" id="player-full-artist">Chọn bài hát bất kỳ để thưởng thức</p>
               </div>
               <div class="player-meta-actions">
-                <button class="player-circle-btn" id="btn-player-like" title="Yêu thích">
+                <button type="button" class="player-circle-btn" id="btn-player-like" title="Yêu thích">
                   <svg viewBox="0 0 24 24" id="svg-player-like-icon"><use href="#svg-heart-outline"></use></svg>
                 </button>
-                <button class="player-circle-btn" id="btn-player-chevron-menu" title="Tùy chọn trình phát & Chia sẻ">
+                <button type="button" class="player-circle-btn" id="btn-player-chevron-menu" title="Tùy chọn trình phát &amp; Chia sẻ">
                   <svg viewBox="0 0 24 24" style="transform:rotate(180deg);"><use href="#svg-chevron-down"></use></svg>
                 </button>
               </div>
             </div>
 
-            <!-- Thick Pill Scrubber (PlayerProgressSlider.kt Replica) -->
             <div class="player-scrubber-wrap">
               <div class="apk-progress-pill-bar" id="apk-progress-pill-bar">
                 <div class="apk-progress-pill-fill" id="apk-progress-pill-fill"></div>
               </div>
-              <input type="range" min="0" max="1000" value="0" class="player-hidden-range" id="player-seek-slider" />
+              <input type="range" min="0" max="1000" value="0" class="player-hidden-range" id="player-seek-slider" aria-label="Thanh tua toàn màn hình" />
               <div class="player-time-row">
                 <span id="player-time-cur">0:00</span>
                 <span id="player-time-dur">0:00</span>
               </div>
             </div>
 
-            <!-- Iconic Pure-White APK Transport Controls (PlayerControls.kt Replica) -->
             <div class="player-transport-row">
-              <button class="transport-icon-btn" id="btn-player-shuffle" title="Phát ngẫu nhiên">
+              <button type="button" class="transport-icon-btn" id="btn-player-shuffle" title="Phát ngẫu nhiên">
                 <svg viewBox="0 0 24 24"><use href="#svg-shuffle"></use></svg>
               </button>
-              <button class="transport-apk-skip" id="btn-player-prev" title="Bài trước">
+              <button type="button" class="transport-apk-skip" id="btn-player-prev" title="Bài trước">
                 <svg viewBox="0 0 24 24"><use href="#svg-prev"></use></svg>
               </button>
-              <button class="transport-apk-play" id="btn-player-play" title="Phát / Tạm dừng">
+              <button type="button" class="transport-apk-play" id="btn-player-play" title="Phát / Tạm dừng">
                 <svg viewBox="0 0 24 24" id="svg-player-play-icon"><use href="#svg-play"></use></svg>
               </button>
-              <button class="transport-apk-skip" id="btn-player-next" title="Bài tiếp theo">
+              <button type="button" class="transport-apk-skip" id="btn-player-next" title="Bài tiếp theo">
                 <svg viewBox="0 0 24 24"><use href="#svg-next"></use></svg>
               </button>
-              <button class="transport-icon-btn" id="btn-player-repeat" title="Lặp lại">
+              <button type="button" class="transport-icon-btn" id="btn-player-repeat" title="Lặp lại">
                 <svg viewBox="0 0 24 24"><use href="#svg-repeat"></use></svg>
               </button>
             </div>
 
-            <!-- Bottom Frosted Lyrics Ticker Pill (MiniLyricsTicker.kt Replica - 1:1 with APK screenshot) -->
             <div class="mini-lyrics-ticker-pill" id="mini-lyrics-ticker-pill">
               <span id="mini-lyrics-ticker-text">Lời bài hát đồng bộ sẽ hiển thị tại đây...</span>
             </div>
           </div>
 
-          <!-- Synchronized Multi-Provider Lyrics & Queue Column -->
           <div class="player-lyrics-column">
             <div class="lyrics-column-head">
               <div class="lyrics-pane-tabs">
-                <button class="lyrics-tab-btn active" id="tab-btn-lyrics">Lời bài hát</button>
-                <button class="lyrics-tab-btn" id="tab-btn-queue">Tiếp theo</button>
+                <button type="button" class="lyrics-tab-btn active" id="tab-btn-lyrics">Lời bài hát</button>
+                <button type="button" class="lyrics-tab-btn" id="tab-btn-queue">Tiếp theo</button>
               </div>
               <div class="lyrics-head-tools">
-                <button class="lyrics-tool-pill" id="btn-lyrics-offset-minus" title="Chỉnh sớm lời bài hát -0.5s">-0.5s</button>
-                <button class="lyrics-tool-pill" id="btn-lyrics-offset-plus" title="Chỉnh trễ lời bài hát +0.5s">+0.5s</button>
-                <button class="lyrics-tool-pill" id="btn-lyrics-translate" title="Dịch lời bài hát sang Tiếng Việt">Dịch VI</button>
+                <button type="button" class="lyrics-tool-pill" id="btn-lyrics-offset-minus" title="Chỉnh sớm lời bài hát -0.5s">-0.5s</button>
+                <button type="button" class="lyrics-tool-pill" id="btn-lyrics-offset-plus" title="Chỉnh trễ lời bài hát +0.5s">+0.5s</button>
+                <button type="button" class="lyrics-tool-pill" id="btn-lyrics-translate" title="Dịch lời bài hát sang Tiếng Việt">Dịch VI</button>
                 <span class="lyrics-badge" id="lyrics-status-badge">LRCLIB</span>
               </div>
             </div>
 
-            <!-- Synced Lyrics Scroll Box -->
             <div class="lyrics-scroll-box" id="lyrics-scroll-box">
               <div class="lyrics-placeholder">Chọn một bài hát để tự động tải lời bài hát đồng bộ theo từng câu.</div>
             </div>
 
-            <!-- Queue Scroll Box -->
             <div class="lyrics-scroll-box" id="queue-scroll-box" style="display:none;"></div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- ==================== NATIVE 3-DOT (⋯) PLAYER MENU SHEET (1:1 with media_1794125884417_014ff4ae.jpg) ==================== -->
+    <!-- ==================== 3-DOT (⋯) PLAYER MENU SHEET ==================== -->
     <div class="apk-sheet-overlay" id="sheet-player-menu" style="display: none;">
       <div class="apk-bottom-sheet">
         <div class="sheet-drag-handle"></div>
 
-        <!-- Top 3 Action Tiles -->
         <div class="menu-top-tiles">
-          <button class="menu-top-tile" id="menu-act-radio">
+          <button type="button" class="menu-top-tile" id="menu-act-radio">
             <span>Bắt đầu Radio</span>
           </button>
-          <button class="menu-top-tile" id="menu-act-playlist">
+          <button type="button" class="menu-top-tile" id="menu-act-playlist">
             <span>Thêm vào danh sách phát</span>
           </button>
-          <button class="menu-top-tile" id="menu-act-download">
-            <span>Tải xuống</span>
+          <button type="button" class="menu-top-tile" id="menu-act-download">
+            <span>Lưu vào thư viện</span>
           </button>
         </div>
 
-        <!-- Menu Action Rows -->
         <div class="menu-rows-stack">
-          <!-- Quick Toggle: Bật / Tắt ảnh bìa động (Chỉ hiện logo bài hát tĩnh) -->
           <div class="menu-row-card" id="menu-act-toggle-canvas" style="justify-content:space-between;cursor:pointer;">
             <div style="display:flex;align-items:center;gap:14px;">
               <svg class="menu-row-icon"><use href="#svg-fullscreen"></use></svg>
@@ -906,60 +1202,59 @@
                 </div>
               </div>
             </div>
-            <button class="mochy-switch small" id="switch-menu-canvas" type="button">
+            <button type="button" class="mochy-switch small" id="switch-menu-canvas">
               <span class="mochy-switch-thumb"></span>
             </button>
           </div>
 
-          <button class="menu-row-card" id="menu-act-cover-style">
+          <button type="button" class="menu-row-card" id="menu-act-cover-style">
             <svg class="menu-row-icon"><use href="#svg-lyrics"></use></svg>
             <span id="menu-cover-style-label">Kiểu logo bài hát: Logo vuông (Squared)</span>
           </button>
 
-          <button class="menu-row-card" id="menu-act-video">
+          <button type="button" class="menu-row-card" id="menu-act-video">
             <svg class="menu-row-icon"><use href="#svg-fullscreen"></use></svg>
             <span>Xem video đầy đủ trên YouTube Music</span>
           </button>
 
-          <!-- Volume Slider Card -->
           <div class="menu-volume-card">
             <div class="menu-volume-top">
               <svg class="menu-row-icon"><use href="#svg-volume"></use></svg>
-              <span id="menu-device-name">Máy tính (Windows / Linux Audio)</span>
+              <span id="menu-device-name">Máy tính Windows Audio</span>
             </div>
             <div class="menu-volume-slider-row">
-              <svg class="vol-small-icon"><use href="#svg-volume"></use></svg>
+              <svg class="vol-small-icon"><use href="#svg-volume-low"></use></svg>
               <input type="range" min="0" max="100" value="90" class="mochy-white-slider" id="menu-volume-slider" />
               <svg class="vol-small-icon"><use href="#svg-volume"></use></svg>
             </div>
           </div>
 
-          <button class="menu-row-card" id="menu-act-sleeptimer">
+          <button type="button" class="menu-row-card" id="menu-act-sleeptimer">
             <svg class="menu-row-icon"><use href="#svg-timer"></use></svg>
             <span id="menu-sleeptimer-label">Hẹn giờ tắt nhạc</span>
           </button>
 
-          <button class="menu-row-card" id="menu-act-speed">
+          <button type="button" class="menu-row-card" id="menu-act-speed">
             <svg class="menu-row-icon"><use href="#svg-speed"></use></svg>
             <span id="menu-speed-label">Tốc độ phát và cao độ (1.0x)</span>
           </button>
 
-          <button class="menu-row-card" id="menu-act-eq">
+          <button type="button" class="menu-row-card" id="menu-act-eq">
             <svg class="menu-row-icon"><use href="#svg-equalizer"></use></svg>
             <span>Bộ chỉnh âm</span>
           </button>
 
-          <button class="menu-row-card" id="menu-act-like">
+          <button type="button" class="menu-row-card" id="menu-act-like">
             <svg class="menu-row-icon"><use href="#svg-heart-outline"></use></svg>
             <span id="menu-like-label">Thêm vào bài hát yêu thích</span>
           </button>
 
-          <button class="menu-row-card" id="menu-act-addlib">
+          <button type="button" class="menu-row-card" id="menu-act-addlib">
             <svg class="menu-row-icon"><use href="#svg-library-add"></use></svg>
             <span>Thêm vào thư viện</span>
           </button>
 
-          <button class="menu-row-card" id="menu-act-share">
+          <button type="button" class="menu-row-card" id="menu-act-share">
             <svg class="menu-row-icon"><use href="#svg-share"></use></svg>
             <span>Chia sẻ bài hát</span>
           </button>
@@ -967,14 +1262,13 @@
       </div>
     </div>
 
-    <!-- ==================== NATIVE "CHIA SẺ BÀI HÁT" SHEET (1:1 with media_1794125884417_e74f9ca2.jpg) ==================== -->
+    <!-- ==================== "CHIA SẺ BÀI HÁT" SHEET ==================== -->
     <div class="apk-sheet-overlay" id="sheet-share-song" style="display: none;">
       <div class="apk-bottom-sheet share-sheet">
         <div class="sheet-drag-handle"></div>
         <h2 class="share-sheet-title">Chia sẻ bài hát</h2>
 
-        <!-- Option 1: Chỉ bài hát -->
-        <button class="share-option-card" id="share-opt-card">
+        <button type="button" class="share-option-card" id="share-opt-card">
           <div class="share-preview-box">
             <div class="share-mini-card">
               <img src="assets/icons/mochy_play_dark.png" alt="Cover" id="share-preview-cover" />
@@ -989,8 +1283,7 @@
           </div>
         </button>
 
-        <!-- Option 2: Lời bài hát -->
-        <button class="share-option-card" id="share-opt-lyrics">
+        <button type="button" class="share-option-card" id="share-opt-lyrics">
           <div class="share-preview-box">
             <div class="share-mini-card lyrics-mini">
               <div class="share-mini-title" id="share-lyrics-title">Lời bài hát</div>
@@ -1004,8 +1297,7 @@
           </div>
         </button>
 
-        <!-- Option 3: Sao chép liên kết -->
-        <button class="share-option-card" id="share-opt-link">
+        <button type="button" class="share-option-card" id="share-opt-link">
           <div class="share-link-icon-box">
             <svg viewBox="0 0 24 24"><use href="#svg-link-plus"></use></svg>
           </div>
@@ -1015,19 +1307,19 @@
           </div>
         </button>
 
-        <button class="share-cancel-pill" id="btn-close-share-sheet">Thôi, quay lại</button>
+        <button type="button" class="share-cancel-pill" id="btn-close-share-sheet">Thôi, quay lại</button>
       </div>
     </div>
 
-    <!-- ==================== NATIVE ABOUT / CONTRIBUTORS / IMPORT / OTA SHEETS ==================== -->
+    <!-- ==================== ABOUT / OTA / DIALOG / PICKER / STATS SHEETS ==================== -->
     <div class="apk-sheet-overlay" id="sheet-about-app" style="display: none;">
       <div class="apk-bottom-sheet">
         <div class="sheet-drag-handle"></div>
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
-          <img src="assets/icons/mochy_avatar_default.png" alt="Mochy" style="width:56px;height:56px;border-radius:16px;" />
+          <img src="assets/icons/mochy_play_dark.png" alt="Mochy" style="width:56px;height:56px;border-radius:16px;" />
           <div>
             <h2 class="share-sheet-title" style="margin:0;">Mochy Music</h2>
-            <div class="version-card-sub" id="about-sheet-version">Phiên bản v8.8.0 (build#1243) • GPL-3.0</div>
+            <div class="version-card-sub" id="about-sheet-version">Phiên bản v12.3.3 (build#1303) • GPL-3.0</div>
           </div>
         </div>
 
@@ -1047,19 +1339,18 @@
         </div>
 
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-          <button class="apk-white-btn" id="btn-about-check-ota" style="flex:1;">Kiểm tra cập nhật (OTA)</button>
-          <button class="apk-capsule-pill" id="btn-about-open-github" style="padding:14px 20px;">Mã nguồn GitHub</button>
+          <button type="button" class="apk-white-btn" id="btn-about-check-ota" style="flex:1;">Kiểm tra cập nhật (OTA)</button>
+          <button type="button" class="apk-capsule-pill" id="btn-about-open-github" style="padding:14px 20px;">Mã nguồn GitHub</button>
         </div>
-        <button class="share-cancel-pill" id="btn-close-about-sheet">Đóng</button>
+        <button type="button" class="share-cancel-pill" id="btn-close-about-sheet">Đóng</button>
       </div>
     </div>
 
-    <!-- Startup / Live OTA Update Sheet -->
     <div class="apk-sheet-overlay" id="sheet-ota-update" style="display: none;">
       <div class="apk-bottom-sheet">
         <div class="sheet-drag-handle"></div>
         <div class="modder-eyebrow">BẢN CẬP NHẬT MỚI (OTA)</div>
-        <h2 class="share-sheet-title" id="ota-sheet-title" style="margin:6px 0 4px 0;">Mochy Music v8.8.0</h2>
+        <h2 class="share-sheet-title" id="ota-sheet-title" style="margin:6px 0 4px 0;">Mochy Music v12.3.3</h2>
         <div class="version-card-sub" id="ota-sheet-sub">Đã có phiên bản mới sẵn sàng tải về và cài đè.</div>
 
         <div class="ota-changelog-box" id="ota-sheet-notes"></div>
@@ -1072,9 +1363,113 @@
         </div>
 
         <div style="display:flex;gap:12px;margin-top:16px;">
-          <button class="share-cancel-pill" id="btn-ota-later" style="margin:0;flex:1;">Để sau</button>
-          <button class="apk-white-btn" id="btn-ota-install-now" style="flex:1.3;">Cập nhật ngay</button>
+          <button type="button" class="share-cancel-pill" id="btn-ota-later" style="margin:0;flex:1;">Để sau</button>
+          <button type="button" class="apk-white-btn" id="btn-ota-install-now" style="flex:1.3;">Cập nhật ngay</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Reusable Native Mochy Input / Code Import Modal (Replaces browser prompt) -->
+    <div class="apk-sheet-overlay" id="sheet-mochy-dialog" style="display: none;">
+      <div class="apk-bottom-sheet">
+        <div class="sheet-drag-handle"></div>
+        <div class="modder-eyebrow" id="mochy-dialog-eyebrow">MOCHY MUSIC</div>
+        <h2 class="share-sheet-title" id="mochy-dialog-title" style="margin:6px 0 6px 0;font-size:22px;">Nhập thông tin</h2>
+        <p class="version-card-sub" id="mochy-dialog-desc" style="margin-bottom:14px;"></p>
+        <input type="text" class="mochy-modal-input" id="mochy-dialog-input" autocomplete="off" />
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+          <button type="button" class="apk-capsule-pill" id="btn-mochy-dialog-pickfile" style="display:none;padding:12px 18px;">Chọn tệp .mochypl</button>
+          <div style="flex:1;"></div>
+          <button type="button" class="apk-capsule-pill" id="btn-mochy-dialog-cancel" style="padding:12px 20px;">Hủy</button>
+          <button type="button" class="apk-white-btn" id="btn-mochy-dialog-confirm" style="padding:12px 24px;">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pick Playlist to Add Track Modal -->
+    <div class="apk-sheet-overlay" id="sheet-pick-playlist" style="display: none;">
+      <div class="apk-bottom-sheet">
+        <div class="sheet-drag-handle"></div>
+        <div class="modder-eyebrow">THÊM VÀO DANH SÁCH PHÁT</div>
+        <h2 class="share-sheet-title" style="margin:6px 0 4px 0;font-size:22px;">Chọn danh sách phát</h2>
+        <p class="version-card-sub" id="pick-playlist-track-name" style="margin-bottom:14px;"></p>
+        <div class="menu-rows-stack" id="pick-playlist-list" style="max-height:280px;overflow-y:auto;margin-bottom:14px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button type="button" class="apk-white-btn" id="btn-pick-playlist-new" style="flex:1;">+ Tạo danh sách phát mới</button>
+          <button type="button" class="share-cancel-pill" id="btn-close-pick-playlist" style="flex:1;margin:0;">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Listening Stats Sheet -->
+    <div class="apk-sheet-overlay" id="sheet-listening-stats" style="display: none;">
+      <div class="apk-bottom-sheet">
+        <div class="sheet-drag-handle"></div>
+        <div class="modder-eyebrow">THỐNG KÊ NGHE NHẠC TRÊN MÁY TÍNH</div>
+        <h2 class="share-sheet-title" style="margin:6px 0 14px 0;font-size:24px;">Nhật ký thưởng thức</h2>
+        <div class="stats-metrics-grid">
+          <div class="stats-metric-box">
+            <div class="stats-metric-val" id="stats-total-time">0h 0m</div>
+            <div class="stats-metric-sub">Thời gian nghe</div>
+          </div>
+          <div class="stats-metric-box">
+            <div class="stats-metric-val" id="stats-liked-count">0</div>
+            <div class="stats-metric-sub">Bài yêu thích</div>
+          </div>
+          <div class="stats-metric-box">
+            <div class="stats-metric-val" id="stats-songs-count">0</div>
+            <div class="stats-metric-sub">Bài thư viện</div>
+          </div>
+          <div class="stats-metric-box">
+            <div class="stats-metric-val" id="stats-playlists-count">0</div>
+            <div class="stats-metric-sub">Danh sách phát</div>
+          </div>
+        </div>
+        <div class="custom-section-label" style="margin-top:16px;">Nghe gần đây nhất</div>
+        <div class="menu-rows-stack" id="stats-recent-top" style="max-height:200px;overflow-y:auto;margin-bottom:14px;"></div>
+        <button type="button" class="share-cancel-pill" id="btn-close-stats-sheet">Đóng</button>
+      </div>
+    </div>
+
+    <!-- Right-Click Track Context Menu -->
+    <div class="mochy-context-menu" id="mochy-context-menu" role="menu" style="display: none;">
+      <button type="button" class="ctx-item" id="ctx-play">
+        <svg viewBox="0 0 24 24"><use href="#svg-play"></use></svg>
+        <span>Phát ngay</span>
+      </button>
+      <button type="button" class="ctx-item" id="ctx-play-next">
+        <svg viewBox="0 0 24 24"><use href="#svg-play-next-queue"></use></svg>
+        <span>Phát tiếp theo</span>
+      </button>
+      <button type="button" class="ctx-item" id="ctx-add-queue">
+        <svg viewBox="0 0 24 24"><use href="#svg-queue"></use></svg>
+        <span>Thêm vào hàng đợi</span>
+      </button>
+      <div class="ctx-divider"></div>
+      <button type="button" class="ctx-item" id="ctx-like">
+        <svg viewBox="0 0 24 24"><use href="#svg-heart-outline"></use></svg>
+        <span id="ctx-like-label">Thêm vào yêu thích</span>
+      </button>
+      <button type="button" class="ctx-item" id="ctx-add-playlist">
+        <svg viewBox="0 0 24 24"><use href="#svg-plus"></use></svg>
+        <span>Thêm vào danh sách phát...</span>
+      </button>
+      <button type="button" class="ctx-item" id="ctx-copy-link">
+        <svg viewBox="0 0 24 24"><use href="#svg-link-plus"></use></svg>
+        <span>Sao chép liên kết</span>
+      </button>
+      <button type="button" class="ctx-item" id="ctx-share">
+        <svg viewBox="0 0 24 24"><use href="#svg-share"></use></svg>
+        <span>Chia sẻ &amp; Tùy chọn...</span>
+      </button>
+    </div>
+
+    <!-- Windows File Drag & Drop Overlay -->
+    <div class="mochy-drop-overlay" id="mochy-drop-overlay" style="display: none;">
+      <div class="mochy-drop-box">
+        <svg viewBox="0 0 24 24"><use href="#svg-library-add"></use></svg>
+        <h3>Thả nhạc hoặc danh sách phát vào đây</h3>
+        <p>Hỗ trợ MP3, FLAC, WAV, M4A, OGG, OPUS và tệp chia sẻ .mochypl</p>
       </div>
     </div>
 

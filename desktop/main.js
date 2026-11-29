@@ -1,10 +1,23 @@
-const { app, BrowserWindow, ipcMain, session, shell, dialog, Tray, Menu, globalShortcut, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, dialog, Tray, Menu, globalShortcut, nativeImage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
 const { spawn } = require('child_process');
 
 const pkg = require('./package.json');
+const {
+  AUDIO_EXTENSIONS,
+  selectDesktopReleaseUpdate,
+  clampWindowBounds,
+  encodePlaylistCode,
+  decodePlaylistCode,
+  encodeMochyPlFileBuffer,
+  decodeMochyPlFileBuffer,
+  buildLocalTrackFromPath,
+  classifyDroppedPaths,
+  parseLrcText,
+  parseSmartTrackQueries
+} = require('./lib/mochy-desktop-utils');
 
 const OTA_OWNER = 'buiduchuy2010qn-prog';
 const OTA_REPO = 'Mochy-Music';
@@ -16,12 +29,83 @@ let audioWindow = null;
 let ytmWebWindow = null;
 let tray = null;
 let isQuitting = false;
+let audioTelemetryTimer = null;
+let saveBoundsTimer = null;
+let didShowTrayBalloon = false;
+let activeYouTubeVideoId = null;
 let currentEqState = { enabled: true, gains: [0, 0, 0, 0, 0], bassBoost: 0 };
+let lastPlayerMeta = { title: '', artist: '', isPlaying: false, thumbnail: '' };
+let pendingStartupArgs = null;
 
-// Configure Chromium flags for smooth background audio playback
+let windowPrefs = {
+  width: 1280,
+  height: 840,
+  isMaximized: false,
+  closeToTray: true,
+  globalMediaKeys: false
+};
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.mochyy.mochymusic.desktop');
+}
+
+// Configure Chromium flags for smooth background playback and Windows SMTC integration
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+function getWindowStatePath() {
+  return path.join(app.getPath('userData'), 'window-state.json');
+}
+
+function loadWindowPrefs() {
+  try {
+    const p = getWindowStatePath();
+    if (!fs.existsSync(p)) return;
+    const raw = fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      windowPrefs = {
+        ...windowPrefs,
+        ...parsed,
+        closeToTray: parsed.closeToTray !== false,
+        globalMediaKeys: !!parsed.globalMediaKeys,
+        isMaximized: !!parsed.isMaximized
+      };
+    }
+  } catch (_) {}
+}
+
+function saveWindowPrefs() {
+  try {
+    const p = getWindowStatePath();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(windowPrefs, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+function scheduleSaveWindowBounds() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  clearTimeout(saveBoundsTimer);
+  saveBoundsTimer = setTimeout(() => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    windowPrefs.isMaximized = mainWindow.isMaximized();
+    if (!mainWindow.isMaximized() && !mainWindow.isMinimized() && !mainWindow.isFullScreen()) {
+      const b = mainWindow.getBounds();
+      windowPrefs.x = b.x;
+      windowPrefs.y = b.y;
+      windowPrefs.width = b.width;
+      windowPrefs.height = b.height;
+    }
+    saveWindowPrefs();
+  }, 350);
+}
 
 function httpsRequestJson(url, options = {}, postBody = null) {
   return new Promise((resolve, reject) => {
@@ -36,7 +120,8 @@ function httpsRequestJson(url, options = {}, postBody = null) {
       timeout: 15000
     }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return httpsRequestJson(res.headers.location, options, postBody).then(resolve).catch(reject);
+        res.resume();
+        return httpsRequestJson(new URL(res.headers.location, url).toString(), options, postBody).then(resolve).catch(reject);
       }
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -44,7 +129,7 @@ function httpsRequestJson(url, options = {}, postBody = null) {
         const text = Buffer.concat(chunks).toString('utf8');
         try {
           resolve(JSON.parse(text));
-        } catch (err) {
+        } catch (_err) {
           reject(new Error(`Invalid JSON (${res.statusCode}): ${text.slice(0, 180)}`));
         }
       });
@@ -74,8 +159,10 @@ function setupAdBlocker() {
 }
 
 function getIconPath() {
-  const iconCandidate = path.join(__dirname, 'build', 'icon.png');
-  return fs.existsSync(iconCandidate) ? iconCandidate : undefined;
+  const packagedIcon = path.join(__dirname, 'build', 'icon.png');
+  if (fs.existsSync(packagedIcon)) return packagedIcon;
+  const fallbackIcon = path.join(__dirname, 'renderer', 'assets', 'icons', 'mochy_play_dark.png');
+  return fs.existsSync(fallbackIcon) ? fallbackIcon : undefined;
 }
 
 function createAudioWindow() {
@@ -99,11 +186,47 @@ function createAudioWindow() {
 function injectAudioBridge() {
   if (!audioWindow || audioWindow.isDestroyed()) return;
   const eqJson = JSON.stringify(currentEqState);
+  const metaJson = JSON.stringify(lastPlayerMeta);
   const script = `
     (function() {
       if (window.__mochyAudioInit) return;
       window.__mochyAudioInit = true;
       window.__mochyEqState = ${eqJson};
+      window.__mochyPendingCmds = [];
+
+      if ('mediaSession' in navigator) {
+        const pushCmd = (action, details) => {
+          window.__mochyPendingCmds.push({
+            action,
+            seekTime: details && typeof details.seekTime === 'number' ? details.seekTime : null
+          });
+        };
+        ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto', 'seekbackward', 'seekforward'].forEach((act) => {
+          try {
+            navigator.mediaSession.setActionHandler(act, (details) => pushCmd(act, details));
+          } catch (_) {}
+        });
+      }
+
+      window.__mochySetMediaMeta = function(meta) {
+        if (!('mediaSession' in navigator) || !meta || !meta.title) return;
+        try {
+          if (typeof MediaMetadata === 'function') {
+            const art = meta.thumbnail ? [
+              { src: meta.thumbnail, sizes: '256x256', type: 'image/jpeg' },
+              { src: meta.thumbnail, sizes: '512x512', type: 'image/jpeg' }
+            ] : [];
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: String(meta.title || 'Mochy Music'),
+              artist: String(meta.artist || 'Nghệ sĩ'),
+              album: 'Mochy Music',
+              artwork: art
+            });
+          }
+          navigator.mediaSession.playbackState = meta.isPlaying ? 'playing' : 'paused';
+        } catch (_) {}
+      };
+      window.__mochySetMediaMeta(${metaJson});
 
       function skipAds() {
         const adShowing = document.querySelector('.ad-showing, .ad-interrupting');
@@ -174,35 +297,88 @@ function injectAudioBridge() {
 }
 
 function startAudioTelemetryLoop() {
-  setInterval(async () => {
-    if (!audioWindow || audioWindow.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
+  if (audioTelemetryTimer) return;
+  audioTelemetryTimer = setInterval(async () => {
+    if (!activeYouTubeVideoId || !audioWindow || audioWindow.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
     try {
       const state = await audioWindow.webContents.executeJavaScript(`
         (function() {
+          const cmds = Array.isArray(window.__mochyPendingCmds) ? window.__mochyPendingCmds.splice(0) : [];
           const v = document.querySelector('video');
           const adShowing = !!document.querySelector('.ad-showing, .ad-interrupting');
-          if (!v || adShowing) return null;
+          if (!v || adShowing) return cmds.length ? { cmdsOnly: true, cmds } : null;
           return {
             currentTime: v.currentTime || 0,
             duration: isFinite(v.duration) ? v.duration : 0,
             paused: v.paused,
-            ended: v.ended
+            ended: v.ended,
+            cmds
           };
         })();
       `);
-      if (state) {
-        mainWindow.webContents.send('player:state', state);
+      if (!state) return;
+      if (Array.isArray(state.cmds) && state.cmds.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
+        for (const cmd of state.cmds) {
+          if (cmd.action === 'play' || cmd.action === 'pause') {
+            mainWindow.webContents.send('media:key', cmd.action);
+          } else if (cmd.action === 'nexttrack') {
+            mainWindow.webContents.send('media:key', 'next');
+          } else if (cmd.action === 'previoustrack') {
+            mainWindow.webContents.send('media:key', 'prev');
+          } else if (cmd.action === 'seekto' && typeof cmd.seekTime === 'number') {
+            mainWindow.webContents.send('media:key', { type: 'seekTo', time: cmd.seekTime });
+          } else if (cmd.action === 'seekforward') {
+            mainWindow.webContents.send('media:key', { type: 'seekDelta', delta: 10 });
+          } else if (cmd.action === 'seekbackward') {
+            mainWindow.webContents.send('media:key', { type: 'seekDelta', delta: -10 });
+          }
+        }
+      }
+      if (!state.cmdsOnly && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('player:state', {
+          currentTime: state.currentTime,
+          duration: state.duration,
+          paused: state.paused,
+          ended: state.ended
+        });
       }
     } catch (_) {}
   }, 350);
 }
 
+function showAndFocusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function pushWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('window:state', {
+    isMaximized: mainWindow.isMaximized(),
+    isFullScreen: mainWindow.isFullScreen()
+  });
+}
+
 function createMainWindow() {
-  mainWindow = new BrowserWindow({
+  loadWindowPrefs();
+  const workAreas = screen.getAllDisplays().map(d => d.workArea);
+  const clamped = clampWindowBounds(windowPrefs, workAreas, {
     width: 1280,
     height: 840,
     minWidth: 960,
-    minHeight: 660,
+    minHeight: 640
+  });
+
+  mainWindow = new BrowserWindow({
+    x: clamped.x,
+    y: clamped.y,
+    width: clamped.width,
+    height: clamped.height,
+    minWidth: 960,
+    minHeight: 640,
+    show: false,
     frame: false,
     backgroundColor: '#000000',
     icon: getIconPath(),
@@ -216,54 +392,218 @@ function createMainWindow() {
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
-  mainWindow.on('close', (e) => {
-    if (!isQuitting && tray) {
-      e.preventDefault();
-      mainWindow.hide();
+  mainWindow.once('ready-to-show', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (windowPrefs.isMaximized) {
+      mainWindow.maximize();
+    }
+    mainWindow.show();
+    pushWindowState();
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    pushWindowState();
+    if (pendingStartupArgs) {
+      dispatchParsedCliArgs(pendingStartupArgs);
+      pendingStartupArgs = null;
     }
   });
+
+  mainWindow.on('resize', scheduleSaveWindowBounds);
+  mainWindow.on('move', scheduleSaveWindowBounds);
+  mainWindow.on('maximize', () => {
+    scheduleSaveWindowBounds();
+    pushWindowState();
+  });
+  mainWindow.on('unmaximize', () => {
+    scheduleSaveWindowBounds();
+    pushWindowState();
+  });
+  mainWindow.on('enter-full-screen', pushWindowState);
+  mainWindow.on('leave-full-screen', pushWindowState);
+
+  mainWindow.on('close', (e) => {
+    if (windowPrefs.closeToTray !== false && !isQuitting && tray) {
+      e.preventDefault();
+      mainWindow.hide();
+      if (process.platform === 'win32' && !didShowTrayBalloon && tray && typeof tray.displayBalloon === 'function') {
+        didShowTrayBalloon = true;
+        try {
+          tray.displayBalloon({
+            iconType: 'info',
+            title: 'Mochy Music đang chạy ở khay hệ thống',
+            content: 'Nhạc vẫn tiếp tục phát nền. Nhấp vào biểu tượng Mochy ở khay hệ thống để mở lại hoặc chuột phải để thoát hẳn.'
+          });
+        } catch (_) {}
+      }
+    }
+  });
+}
+
+function buildTrayContextMenu() {
+  const statusItems = [];
+  if (lastPlayerMeta.title) {
+    const prefix = lastPlayerMeta.isPlaying ? 'Đang phát' : 'Tạm dừng';
+    const rawLine = `${prefix}: ${lastPlayerMeta.title}${lastPlayerMeta.artist ? ' — ' + lastPlayerMeta.artist : ''}`;
+    statusItems.push({ label: rawLine.slice(0, 64), enabled: false });
+    statusItems.push({ type: 'separator' });
+  }
+  return Menu.buildFromTemplate([
+    ...statusItems,
+    { label: 'Mở Mochy Music', click: showAndFocusMainWindow },
+    { label: 'Ẩn xuống khay hệ thống', click: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide(); } },
+    { type: 'separator' },
+    { label: lastPlayerMeta.isPlaying ? 'Tạm dừng phát' : 'Phát tiếp', click: () => mainWindow?.webContents.send('media:key', 'toggle') },
+    { label: 'Bài tiếp theo', click: () => mainWindow?.webContents.send('media:key', 'next') },
+    { label: 'Bài trước đó', click: () => mainWindow?.webContents.send('media:key', 'prev') },
+    { label: 'Tìm kiếm bài hát', click: () => { showAndFocusMainWindow(); mainWindow?.webContents.send('app:command', 'search'); } },
+    { type: 'separator' },
+    { label: 'Thoát hẳn ứng dụng', click: () => { isQuitting = true; app.quit(); } }
+  ]);
+}
+
+function refreshTrayVisuals() {
+  if (!tray || tray.isDestroyed()) return;
+  try {
+    if (lastPlayerMeta.title) {
+      const stateLabel = lastPlayerMeta.isPlaying ? 'Đang phát' : 'Tạm dừng';
+      const tip = `Mochy Music (${stateLabel}): ${lastPlayerMeta.title}${lastPlayerMeta.artist ? ' — ' + lastPlayerMeta.artist : ''}`;
+      tray.setToolTip(tip.slice(0, 120));
+    } else {
+      tray.setToolTip(`Mochy Music v${pkg.version}`);
+    }
+    tray.setContextMenu(buildTrayContextMenu());
+  } catch (_) {}
 }
 
 function createSystemTray() {
   const iconPath = getIconPath();
   if (!iconPath) return;
   try {
-    const img = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
+    const img = nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 });
     tray = new Tray(img);
-    tray.setToolTip('Mochy Music (Bản Việt Hóa)');
-    const menu = Menu.buildFromTemplate([
-      { label: '🎵 Mở Mochy Music', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
-      { type: 'separator' },
-      { label: '⏯ Phát / Tạm dừng', click: () => mainWindow?.webContents.send('media:key', 'toggle') },
-      { label: '⏭ Bài tiếp theo', click: () => mainWindow?.webContents.send('media:key', 'next') },
-      { label: '⏮ Bài trước đó', click: () => mainWindow?.webContents.send('media:key', 'prev') },
-      { type: 'separator' },
-      { label: '❌ Thoát hẳn ứng dụng', click: () => { isQuitting = true; app.quit(); } }
-    ]);
-    tray.setContextMenu(menu);
-    tray.on('double-click', () => {
-      if (mainWindow) { mainWindow.show(); mainWindow.focus(); }
+    refreshTrayVisuals();
+    tray.on('click', () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (!mainWindow.isVisible() || mainWindow.isMinimized()) {
+        showAndFocusMainWindow();
+      } else {
+        mainWindow.focus();
+      }
     });
+    tray.on('double-click', showAndFocusMainWindow);
   } catch (_) {}
 }
 
-// Parse FullVersion matching Android GithubUpdates.kt
-function parseFullVersion(text) {
-  const semverMatch = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(text || '');
-  const buildMatch = /(?:build#|\(#|#|\()(\d+)\)?/i.exec(text || '');
-  return {
-    major: semverMatch ? parseInt(semverMatch[1], 10) : 0,
-    minor: semverMatch ? parseInt(semverMatch[2], 10) : 0,
-    patch: semverMatch && semverMatch[3] ? parseInt(semverMatch[3], 10) : 0,
-    buildNumber: buildMatch ? parseInt(buildMatch[1], 10) : 0
-  };
+function setupWindowsJumpList() {
+  if (process.platform !== 'win32') return;
+  try {
+    const baseArgs = process.defaultApp ? [app.getAppPath()] : [];
+    const buildArgs = (cmd) => [...baseArgs, `--mochy-cmd=${cmd}`].map(a => `"${a}"`).join(' ');
+    // Windows IShellLink JumpList requires .exe/.dll/.ico for iconPath; process.execPath embeds Mochy's .ico at index 0.
+    const tasks = [
+      {
+        program: process.execPath,
+        arguments: buildArgs('toggle'),
+        iconPath: process.execPath,
+        iconIndex: 0,
+        title: 'Phát / Tạm dừng',
+        description: 'Điều khiển phát nhạc Mochy Music'
+      },
+      {
+        program: process.execPath,
+        arguments: buildArgs('next'),
+        iconPath: process.execPath,
+        iconIndex: 0,
+        title: 'Bài tiếp theo',
+        description: 'Chuyển sang bài kế tiếp'
+      },
+      {
+        program: process.execPath,
+        arguments: buildArgs('prev'),
+        iconPath: process.execPath,
+        iconIndex: 0,
+        title: 'Bài trước đó',
+        description: 'Quay lại bài trước'
+      },
+      {
+        program: process.execPath,
+        arguments: buildArgs('search'),
+        iconPath: process.execPath,
+        iconIndex: 0,
+        title: 'Tìm kiếm bài hát',
+        description: 'Mở nhanh thanh tìm kiếm'
+      }
+    ];
+    app.setUserTasks(tasks);
+  } catch (_) {}
 }
 
-function compareVersions(a, b) {
-  if (a.major !== b.major) return a.major - b.major;
-  if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
-  return a.buildNumber - b.buildNumber;
+function applyGlobalMediaKeys(enabled) {
+  try {
+    globalShortcut.unregister('MediaPlayPause');
+    globalShortcut.unregister('MediaNextTrack');
+    globalShortcut.unregister('MediaPreviousTrack');
+  } catch (_) {}
+  if (!enabled) return;
+  try {
+    globalShortcut.register('MediaPlayPause', () => mainWindow?.webContents.send('media:key', 'toggle'));
+    globalShortcut.register('MediaNextTrack', () => mainWindow?.webContents.send('media:key', 'next'));
+    globalShortcut.register('MediaPreviousTrack', () => mainWindow?.webContents.send('media:key', 'prev'));
+  } catch (_) {}
+}
+
+function parseCliArgs(argv) {
+  let command = null;
+  const candidatePaths = [];
+  for (const arg of (Array.isArray(argv) ? argv : [])) {
+    if (typeof arg !== 'string') continue;
+    if (arg.startsWith('--mochy-cmd=')) {
+      command = arg.slice('--mochy-cmd='.length).trim();
+      continue;
+    }
+    if (arg.startsWith('-')) continue;
+    const ext = path.extname(arg).toLowerCase();
+    if (AUDIO_EXTENSIONS.has(ext) || ext === '.mochypl') {
+      try {
+        if (fs.existsSync(arg) && fs.statSync(arg).isFile()) {
+          candidatePaths.push(arg);
+        }
+      } catch (_) {}
+    }
+  }
+  return { command, filePaths: candidatePaths };
+}
+
+function dispatchParsedCliArgs(parsed) {
+  if (!mainWindow || mainWindow.isDestroyed() || !parsed) return;
+  if (parsed.command) {
+    if (parsed.command === 'search') showAndFocusMainWindow();
+    if (['toggle', 'next', 'prev'].includes(parsed.command)) {
+      mainWindow.webContents.send('media:key', parsed.command);
+    } else {
+      mainWindow.webContents.send('app:command', parsed.command);
+    }
+  }
+  if (Array.isArray(parsed.filePaths) && parsed.filePaths.length > 0) {
+    const classified = classifyDroppedPaths(parsed.filePaths);
+    const loadedPlaylists = [];
+    for (const plPath of classified.playlistFiles) {
+      try {
+        const stat = fs.statSync(plPath);
+        if (stat.size <= 8 * 1024 * 1024) {
+          loadedPlaylists.push(decodeMochyPlFileBuffer(fs.readFileSync(plPath)));
+        }
+      } catch (_) {}
+    }
+    if (classified.audioTracks.length > 0 || loadedPlaylists.length > 0) {
+      showAndFocusMainWindow();
+      mainWindow.webContents.send('local:opened-files', {
+        audioTracks: classified.audioTracks,
+        playlists: loadedPlaylists
+      });
+    }
+  }
 }
 
 // Extract YouTube search results via InnerTube API
@@ -314,30 +654,48 @@ async function searchYouTubeInnerTube(query) {
   return results;
 }
 
-app.whenReady().then(() => {
-  setupAdBlocker();
-  createAudioWindow();
-  createMainWindow();
-  createSystemTray();
-  startAudioTelemetryLoop();
+if (gotSingleInstanceLock) {
+  app.on('second-instance', (_event, commandLine) => {
+    showAndFocusMainWindow();
+    const parsed = parseCliArgs(commandLine);
+    if (parsed.command || parsed.filePaths.length > 0) {
+      dispatchParsedCliArgs(parsed);
+    }
+  });
 
-  try {
-    globalShortcut.register('MediaPlayPause', () => mainWindow?.webContents.send('media:key', 'toggle'));
-    globalShortcut.register('MediaNextTrack', () => mainWindow?.webContents.send('media:key', 'next'));
-    globalShortcut.register('MediaPreviousTrack', () => mainWindow?.webContents.send('media:key', 'prev'));
-  } catch (_) {}
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    setupAdBlocker();
+    createAudioWindow();
+    createMainWindow();
+    createSystemTray();
+    setupWindowsJumpList();
+    startAudioTelemetryLoop();
+    applyGlobalMediaKeys(!!windowPrefs.globalMediaKeys);
+
+    const startupParsed = parseCliArgs(process.argv);
+    if (startupParsed.command || startupParsed.filePaths.length > 0) {
+      pendingStartupArgs = startupParsed;
+    }
+  });
+}
+
+app.on('before-quit', () => {
+  isQuitting = true;
+  clearTimeout(saveBoundsTimer);
+  clearInterval(audioTelemetryTimer);
+  try { globalShortcut.unregisterAll(); } catch (_) {}
 });
 
-app.on('before-quit', () => { isQuitting = true; });
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// IPC Handlers
+// ==================== IPC HANDLERS ====================
 ipcMain.handle('app:info', () => ({
   version: pkg.version,
-  buildNumber: pkg.buildNumber || '1231',
-  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1231'}`,
+  buildNumber: pkg.buildNumber || '1303',
+  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1303'}`,
   platform: process.platform,
   arch: process.arch,
   otaRepoUrl: `https://github.com/${OTA_OWNER}/${OTA_REPO}`,
@@ -345,14 +703,42 @@ ipcMain.handle('app:info', () => ({
 }));
 
 ipcMain.handle('window:control', (_e, cmd) => {
-  if (!mainWindow) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
   if (cmd === 'minimize') mainWindow.minimize();
   else if (cmd === 'maximize') {
     if (mainWindow.isMaximized()) mainWindow.unmaximize();
     else mainWindow.maximize();
+  } else if (cmd === 'fullscreen') {
+    mainWindow.setFullScreen(!mainWindow.isFullScreen());
   } else if (cmd === 'close') {
     mainWindow.close();
+  } else if (cmd === 'quit') {
+    isQuitting = true;
+    app.quit();
   }
+});
+
+ipcMain.handle('window:get-prefs', () => ({
+  closeToTray: windowPrefs.closeToTray !== false,
+  globalMediaKeys: !!windowPrefs.globalMediaKeys,
+  isMaximized: mainWindow && !mainWindow.isDestroyed() ? mainWindow.isMaximized() : !!windowPrefs.isMaximized
+}));
+
+ipcMain.handle('window:set-prefs', (_e, prefs) => {
+  if (prefs && typeof prefs === 'object') {
+    if (typeof prefs.closeToTray === 'boolean') {
+      windowPrefs.closeToTray = prefs.closeToTray;
+    }
+    if (typeof prefs.globalMediaKeys === 'boolean') {
+      windowPrefs.globalMediaKeys = prefs.globalMediaKeys;
+      applyGlobalMediaKeys(windowPrefs.globalMediaKeys);
+    }
+    saveWindowPrefs();
+  }
+  return {
+    closeToTray: windowPrefs.closeToTray !== false,
+    globalMediaKeys: !!windowPrefs.globalMediaKeys
+  };
 });
 
 ipcMain.handle('app:open-external', (_e, url) => {
@@ -363,7 +749,7 @@ ipcMain.handle('ytm:search', async (_e, query) => {
   if (!query || !query.trim()) return [];
   try {
     return await searchYouTubeInnerTube(query.trim());
-  } catch (err) {
+  } catch (_) {
     return [];
   }
 });
@@ -386,6 +772,7 @@ ipcMain.handle('ytm:trending', async (_e, category) => {
 
 ipcMain.handle('player:load-yt', async (_e, videoId) => {
   if (!videoId) return { ok: false };
+  activeYouTubeVideoId = String(videoId);
   if (!audioWindow || audioWindow.isDestroyed()) createAudioWindow();
   const targetUrl = `https://music.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   await audioWindow.loadURL(targetUrl);
@@ -401,6 +788,7 @@ ipcMain.handle('player:control', async (_e, action, value) => {
   } else if (action === 'pause') {
     await audioWindow.webContents.executeJavaScript(`document.querySelector('video')?.pause()`).catch(() => {});
   } else if (action === 'stop') {
+    activeYouTubeVideoId = null;
     await audioWindow.loadURL('about:blank').catch(() => {});
   } else if (action === 'seek') {
     const sec = Number(value) || 0;
@@ -412,10 +800,37 @@ ipcMain.handle('player:control', async (_e, action, value) => {
     await audioWindow.webContents.executeJavaScript(`
       (function(){ const v = document.querySelector('video'); if (v) v.volume = ${vol}; })();
     `).catch(() => {});
+  } else if (action === 'mute') {
+    const muted = !!value;
+    await audioWindow.webContents.executeJavaScript(`
+      (function(){ window.__mochyUserMuted = ${muted}; const v = document.querySelector('video'); if (v) v.muted = ${muted}; })();
+    `).catch(() => {});
   } else if (action === 'speed') {
     const rate = Math.max(0.25, Math.min(2.5, Number(value) || 1));
     await audioWindow.webContents.executeJavaScript(`
       (function(){ const v = document.querySelector('video'); if (v) v.playbackRate = ${rate}; })();
+    `).catch(() => {});
+  }
+});
+
+ipcMain.handle('player:sync-meta', async (_e, meta) => {
+  const next = {
+    title: String(meta?.title || ''),
+    artist: String(meta?.artist || ''),
+    isPlaying: !!meta?.isPlaying,
+    thumbnail: String(meta?.thumbnail || '')
+  };
+  const changed = next.title !== lastPlayerMeta.title ||
+    next.artist !== lastPlayerMeta.artist ||
+    next.isPlaying !== lastPlayerMeta.isPlaying;
+  lastPlayerMeta = next;
+  if (changed) {
+    refreshTrayVisuals();
+  }
+  if (activeYouTubeVideoId && audioWindow && !audioWindow.isDestroyed()) {
+    const payload = JSON.stringify(lastPlayerMeta);
+    audioWindow.webContents.executeJavaScript(`
+      if (window.__mochySetMediaMeta) window.__mochySetMediaMeta(${payload});
     `).catch(() => {});
   }
 });
@@ -430,8 +845,8 @@ ipcMain.handle('app:set-icon', (_e, iconFileName) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.setIcon(img);
     }
-    if (tray) {
-      tray.setImage(img.resize({ width: 18, height: 18 }));
+    if (tray && !tray.isDestroyed()) {
+      tray.setImage(img.resize({ width: 32, height: 32 }));
     }
     return { ok: true };
   } catch (_) {
@@ -448,112 +863,12 @@ ipcMain.handle('player:set-eq', async (_e, eqState) => {
   `).catch(() => {});
 });
 
-function parseLrcText(rawLrc) {
-  if (!rawLrc || typeof rawLrc !== 'string') return [];
-  const synced = [];
-  const lines = rawLrc.split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const m = /^\[(\d+):(\d+(?:[.:]\d+)?)\](.*)/.exec(trimmed);
-    if (m) {
-      const mins = parseInt(m[1], 10);
-      const secs = parseFloat(m[2].replace(':', '.'));
-      const text = m[3]
-        .replace(/<[^>]+>/g, '')
-        .replace(/^\{[^}]+\}/, '')
-        .trim();
-      if (text && !Number.isNaN(mins) && !Number.isNaN(secs)) {
-        synced.push({ time: mins * 60 + secs, text });
-      }
-    }
-  }
-  return synced.sort((a, b) => a.time - b.time);
-}
-
-function parseSmartTrackQueries(track) {
-  const rawTitle = String(track?.title || '').trim();
-  const rawArtist = String(track?.artist || '').trim();
-
-  // Strip pipe suffixes, brackets, MV tags
-  let t = rawTitle
-    .replace(/\|.*$/g, '')
-    .replace(/\/\/.*$/g, '')
-    .replace(/【.*?】/g, '')
-    .replace(/\[.*?\]/g, '')
-    .replace(/\((?:[^)]*(?:official|music|video|mv|lyrics?|audio|visualizer|live|remaster|version|edit|hd|4k|prod|ost|cover|karaoke|ver)[^)]*)\)/gi, '')
-    .replace(/\b(?:official\s*(?:music\s*)?video|official\s*mv|official\s*audio|lyric\s*video|visualizer|mv|hd|4k)\b/gi, '')
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s\-|•–—]+|[\s\-|•–—]+$/g, '');
-
-  const cleanChannelArtist = rawArtist
-    .split(/[/|•,]|\b(?:official|channel|music|vevo|entertainment)\b/i)[0]
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  let titleArtist = '';
-  let songPart = t;
-  const dashParts = t.split(/\s+[-–—]\s+/);
-  if (dashParts.length >= 2) {
-    titleArtist = dashParts[0].trim();
-    songPart = dashParts.slice(1).join(' - ').trim();
-  } else {
-    titleArtist = cleanChannelArtist;
-  }
-
-  // Extract feat / ft artist
-  let featArtist = '';
-  const featMatch = /(?:^|\s|\()(?:ft\.?|feat\.?|featuring)\s+([^()[\]]+)/i.exec(songPart);
-  if (featMatch) {
-    featArtist = featMatch[1].replace(/[()]/g, '').trim();
-  }
-
-  const songClean = songPart
-    .replace(/\s*\(?(?:ft\.?|feat\.?|featuring)\s+.*$/i, '')
-    .replace(/\s*\(.*?\)\s*/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const reverseSong = dashParts.length >= 2
-    ? dashParts[0].replace(/\s*\(?(?:ft\.?|feat\.?|featuring)\s+.*$/i, '').trim()
-    : '';
-  const reverseArtist = dashParts.length >= 2 ? dashParts[1].trim() : '';
-
-  const rawCandidates = [
-    `${songClean} ${titleArtist} ${featArtist}`,
-    `${songClean} ${featArtist}`,
-    `${songClean} ${titleArtist}`,
-    `${songClean} ${cleanChannelArtist}`,
-    reverseSong && reverseArtist ? `${reverseSong} ${reverseArtist}` : '',
-    `${t} ${cleanChannelArtist}`,
-    songClean,
-    t
-  ];
-
-  const seen = new Set();
-  const candidates = [];
-  for (const c of rawCandidates) {
-    const norm = c.replace(/\s+/g, ' ').trim();
-    if (norm && norm.length >= 2 && !seen.has(norm.toLowerCase())) {
-      seen.add(norm.toLowerCase());
-      candidates.push(norm);
-    }
-  }
-
-  return {
-    songClean: songClean || t,
-    primaryArtist: titleArtist || cleanChannelArtist || rawArtist,
-    featArtist,
-    candidates
-  };
-}
-
 ipcMain.handle('lyrics:get', async (_e, track) => {
   if (!track || !track.title) return { synced: [], plain: '', provider: '' };
   const videoId = track.videoId || (track.source === 'youtube' ? track.id : '');
   const parsed = parseSmartTrackQueries(track);
   let plainFallback = null;
 
-  // 1. Try SimpMusic Lyrics API by YouTube videoId (same as Android APK SimpMusicLyrics.kt)
   if (videoId && !String(videoId).startsWith('local:')) {
     for (const base of ['https://api-lyrics.simpmusic.org/v1/', 'https://musicfy-yt-music-server.onrender.com/v1/']) {
       try {
@@ -587,7 +902,6 @@ ipcMain.handle('lyrics:get', async (_e, track) => {
     }
   }
 
-  // 2. Try LRCLIB with multi-step smart Vietnamese/International query candidates
   for (const query of parsed.candidates) {
     try {
       const q = encodeURIComponent(query);
@@ -621,15 +935,14 @@ ipcMain.handle('lyrics:get', async (_e, track) => {
     } catch (_) {}
   }
 
-  // 3. Try Paxsenix Apple Music Lyrics (same as Android APK Paxsenix.kt)
   try {
     const q = encodeURIComponent(`${parsed.songClean} ${parsed.primaryArtist}`.trim());
     const searchRes = await httpsRequestJson(`https://lyrics.paxsenix.org/apple-music/search?q=${q}`, {
-      headers: { 'User-Agent': `Mochy/${pkg.version || '8.9.0'}` }
+      headers: { 'User-Agent': `Mochy/${pkg.version || '12.3.3'}` }
     });
     if (Array.isArray(searchRes) && searchRes.length > 0 && searchRes[0].id) {
       const lrcData = await httpsRequestJson(`https://lyrics.paxsenix.org/apple-music/lyrics?id=${encodeURIComponent(searchRes[0].id)}`, {
-        headers: { 'User-Agent': `Mochy/${pkg.version || '8.9.0'}` }
+        headers: { 'User-Agent': `Mochy/${pkg.version || '12.3.3'}` }
       });
       if (lrcData && Array.isArray(lrcData.content) && lrcData.content.length > 0) {
         const synced = [];
@@ -652,8 +965,7 @@ ipcMain.handle('lyrics:get', async (_e, track) => {
     }
   } catch (_) {}
 
-  // 4. Try YouTube Closed Captions from active audioWindow (same as YouTubeCaptionsLyricsProvider.kt)
-  if (audioWindow && !audioWindow.isDestroyed()) {
+  if (audioWindow && !audioWindow.isDestroyed() && activeYouTubeVideoId) {
     try {
       const ytCapUrl = await audioWindow.webContents.executeJavaScript(`
         (function() {
@@ -693,7 +1005,6 @@ ipcMain.handle('lyrics:get', async (_e, track) => {
   return plainFallback || { synced: [], plain: '', provider: '' };
 });
 
-// Translate lyrics lines into Vietnamese (matching GoogleTranslateEngine.kt in Android APK)
 ipcMain.handle('lyrics:translate', async (_e, lines) => {
   if (!Array.isArray(lines) || !lines.length) return [];
   try {
@@ -708,7 +1019,6 @@ ipcMain.handle('lyrics:translate', async (_e, lines) => {
   }
 });
 
-// Fetch animated cover video (Canvas) via Monochrome / Tidal API (matching MonochromeApiCanvas.kt)
 ipcMain.handle('canvas:get', async (_e, track) => {
   if (!track || !track.title) return { videoUrl: null };
   const parsed = parseSmartTrackQueries(track);
@@ -770,24 +1080,99 @@ ipcMain.handle('local:pick-files', async () => {
     ]
   });
   if (res.canceled || !res.filePaths.length) return [];
-  return res.filePaths.map((fp) => {
-    const base = path.basename(fp, path.extname(fp));
-    const parts = base.split(' - ');
-    return {
-      id: `local:${fp}`,
-      filePath: fp,
-      fileUrl: `file://${fp.replace(/\\/g, '/')}`,
-      title: parts.length > 1 ? parts.slice(1).join(' - ').trim() : base,
-      artist: parts.length > 1 ? parts[0].trim() : 'Nhạc trong máy',
-      durationText: 'Offline',
-      thumbnail: '',
-      source: 'local'
-    };
-  });
+  return res.filePaths.map(buildLocalTrackFromPath);
 });
 
-// api.github.com allows only 60 unauthenticated calls an hour per IP, shared by every device on the
-// same Wi-Fi. When it refuses, the public releases.atom feed on github.com (not rate-limited) answers.
+ipcMain.handle('local:parse-paths', async (_e, filePaths) => {
+  const validFiles = (Array.isArray(filePaths) ? filePaths : []).filter((fp) => {
+    try {
+      return typeof fp === 'string' && fs.existsSync(fp) && fs.statSync(fp).isFile();
+    } catch (_) {
+      return false;
+    }
+  });
+  const classified = classifyDroppedPaths(validFiles);
+  const playlists = [];
+  const errors = [];
+  for (const plPath of classified.playlistFiles) {
+    try {
+      const stat = fs.statSync(plPath);
+      if (stat.size > 8 * 1024 * 1024) {
+        errors.push(`Tệp "${path.basename(plPath)}" vượt quá 8 MB.`);
+        continue;
+      }
+      playlists.push(decodeMochyPlFileBuffer(fs.readFileSync(plPath)));
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+  return { audioTracks: classified.audioTracks, playlists, errors };
+});
+
+// ==================== PLAYLIST SHARE (mochypl1: & .mochypl) ====================
+ipcMain.handle('playlist:encode-code', async (_e, playlist) => {
+  try {
+    return { ok: true, code: encodePlaylistCode(playlist) };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+
+ipcMain.handle('playlist:decode-code', async (_e, rawText) => {
+  try {
+    return { ok: true, playlist: decodePlaylistCode(rawText) };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+
+ipcMain.handle('playlist:export-file', async (_e, playlist) => {
+  try {
+    const buffer = encodeMochyPlFileBuffer(playlist);
+    const safeName = String(playlist?.name || 'mochy-playlist')
+      .replace(/[<>:"/\\|?*]+/g, '_')
+      .trim()
+      .slice(0, 60) || 'mochy-playlist';
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Xuất danh sách phát Mochy (.mochypl)',
+      defaultPath: path.join(app.getPath('downloads'), `${safeName}.mochypl`),
+      filters: [{ name: 'Mochy Playlist (.mochypl)', extensions: ['mochypl'] }]
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    fs.writeFileSync(res.filePath, buffer);
+    return { ok: true, filePath: res.filePath };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+
+ipcMain.handle('playlist:import-file', async (_e, directPath) => {
+  try {
+    let targetPath = directPath;
+    if (!targetPath) {
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: 'Nhập danh sách phát Mochy (.mochypl)',
+        properties: ['openFile'],
+        filters: [{ name: 'Mochy Playlist (.mochypl)', extensions: ['mochypl'] }]
+      });
+      if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
+      targetPath = res.filePaths[0];
+    }
+    if (path.extname(String(targetPath)).toLowerCase() !== '.mochypl') {
+      return { ok: false, message: 'Vui lòng chọn đúng tệp có đuôi .mochypl.' };
+    }
+    const stat = fs.statSync(targetPath);
+    if (!stat.isFile() || stat.size > 8 * 1024 * 1024) {
+      return { ok: false, message: 'Tệp .mochypl không hợp lệ hoặc vượt quá 8 MB.' };
+    }
+    const parsed = decodeMochyPlFileBuffer(fs.readFileSync(targetPath));
+    return { ok: true, playlist: parsed };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+
+// ==================== GITHUB OTA CHECK & INSTALL ====================
 function httpsGetText(url, timeoutMs = 15000, hops = 0) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
@@ -813,7 +1198,6 @@ function httpsGetText(url, timeoutMs = 15000, hops = 0) {
 }
 
 function unescapeXmlHtml(input) {
-  // the feed escapes the release html once more, so this runs twice
   let out = input || '';
   for (let i = 0; i < 2; i++) {
     out = out
@@ -841,7 +1225,6 @@ function atomHtmlToMarkdown(raw) {
     .trim();
 }
 
-// Shapes the feed like the API's release list, so ota:check reads either the same way.
 async function fetchReleasesViaAtom() {
   const xml = await httpsGetText(RELEASES_ATOM);
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1]);
@@ -853,9 +1236,7 @@ async function fetchReleasesViaAtom() {
     const title = unescapeXmlHtml((e.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1] || tag);
     const body = atomHtmlToMarkdown((e.match(/<content[^>]*>([\s\S]*?)<\/content>/) || [])[1] || '');
     const publishedAt = ((e.match(/<updated[^>]*>([\s\S]*?)<\/updated>/) || [])[1] || '').trim();
-    // the release workflow names every installer in its notes
     let names = [...new Set([...body.matchAll(/Mochy-Music-[^\s*`"<>()]+?\.(?:exe|AppImage|deb|apk)/gi)].map((m) => m[0]))];
-    // notes without them: ask the release's asset list, only for the newest few
     if (!names.some((n) => /\.(exe|AppImage|deb)$/i.test(n)) && i < 3) {
       try {
         const html = await httpsGetText(`https://github.com/${OTA_OWNER}/${OTA_REPO}/releases/expanded_assets/${tag}`, 8000);
@@ -889,76 +1270,33 @@ ipcMain.handle('ota:check', async () => {
     } catch (_) {
       releases = null;
     }
-    // a rate-limited API answers {"message":"API rate limit exceeded ..."} instead of a list
     if (!Array.isArray(releases) || releases.length === 0) {
       releases = await fetchReleasesViaAtom();
     }
     if (!Array.isArray(releases) || releases.length === 0) {
       return { status: 'error', message: 'Không đọc được danh sách bản phát hành trên GitHub' };
     }
-    const rawInstalled = parseFullVersion(pkg.version || '9.1.0');
-    const installedVer = {
-      major: rawInstalled.major,
-      minor: rawInstalled.minor,
-      patch: rawInstalled.patch,
-      buildNumber: 0
-    };
-    let newest = null;
-    let newestVer = installedVer;
-    let matchedAsset = null;
 
-    for (const rel of releases) {
-      if (rel.draft || rel.prerelease) continue;
-      const assets = Array.isArray(rel.assets) ? rel.assets : [];
-      let candidateAsset = null;
-      if (process.platform === 'win32') {
-        candidateAsset =
-          assets.find(a => /setup.*\.exe$/i.test(a.name)) ||
-          assets.find(a => /\.exe$/i.test(a.name));
-      } else if (process.platform === 'linux') {
-        candidateAsset =
-          assets.find(a => /\.AppImage$/i.test(a.name)) ||
-          assets.find(a => /\.deb$/i.test(a.name));
-      }
-      if (!candidateAsset) continue;
-
-      // Parse version directly from the PC installer filename (e.g. Mochy-Music-v9.1.0-Windows-x64-Setup.exe)
-      // so Android-only releases that carry forward the existing PC installer NEVER trigger a PC update prompt.
-      const assetVer = parseFullVersion(candidateAsset.name || '');
-      const tagVer = parseFullVersion(`${rel.name || ''} ${rel.tag_name || ''}`);
-      const effectiveVer = {
-        major: assetVer.major > 0 ? assetVer.major : tagVer.major,
-        minor: assetVer.major > 0 ? assetVer.minor : tagVer.minor,
-        patch: assetVer.major > 0 ? assetVer.patch : tagVer.patch,
-        buildNumber: 0
-      };
-
-      if (compareVersions(effectiveVer, newestVer) > 0) {
-        newestVer = effectiveVer;
-        newest = rel;
-        matchedAsset = candidateAsset;
-      }
-    }
-
-    if (!newest || !matchedAsset) {
+    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.3');
+    if (!picked) {
       return {
         status: 'upToDate',
-        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1246'})`
+        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1303'})`
       };
     }
 
     return {
       status: 'available',
-      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1246'})`,
-      latestVersion: `${newestVer.major}.${newestVer.minor}.${newestVer.patch}`,
-      title: newest.name || newest.tag_name,
-      tag: newest.tag_name,
-      body: newest.body || '',
-      htmlUrl: newest.html_url,
-      publishedAt: newest.published_at,
-      downloadUrl: matchedAsset.browser_download_url,
-      assetName: matchedAsset.name,
-      assetSize: matchedAsset.size || 0
+      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1303'})`,
+      latestVersion: picked.latestVersion,
+      title: picked.newest.name || picked.newest.tag_name,
+      tag: picked.newest.tag_name,
+      body: picked.newest.body || '',
+      htmlUrl: picked.newest.html_url,
+      publishedAt: picked.newest.published_at,
+      downloadUrl: picked.matchedAsset.browser_download_url,
+      assetName: picked.matchedAsset.name,
+      assetSize: picked.matchedAsset.size || 0
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -972,14 +1310,19 @@ ipcMain.handle('ota:install', async (_e, releaseInfo) => {
   }
   const destDir = app.getPath('temp');
   const destFile = path.join(destDir, releaseInfo.assetName || (process.platform === 'win32' ? 'Mochy-Update-Setup.exe' : 'Mochy-Update.AppImage'));
-  // written here first and only moved into place once complete, so a cut-off download is never run
   const partFile = destFile + '.part';
 
   return new Promise((resolve) => {
     let settled = false;
+    function clearProgress() {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.setProgressBar(-1);
+      }
+    }
     function fail(message) {
       if (settled) return;
       settled = true;
+      clearProgress();
       try { fs.rmSync(partFile, { force: true }); } catch (_) {}
       resolve({ ok: false, message });
     }
@@ -1001,8 +1344,10 @@ ipcMain.handle('ota:install', async (_e, releaseInfo) => {
         res.on('data', (chunk) => {
           downloaded += chunk.length;
           if (total > 0 && mainWindow && !mainWindow.isDestroyed()) {
+            const ratio = Math.min(1, downloaded / total);
+            mainWindow.setProgressBar(ratio);
             mainWindow.webContents.send('ota:progress', {
-              percent: Math.min(100, Math.round((downloaded / total) * 100)),
+              percent: Math.min(100, Math.round(ratio * 100)),
               downloaded,
               total
             });
@@ -1024,6 +1369,7 @@ ipcMain.handle('ota:install', async (_e, releaseInfo) => {
               return fail(err.message);
             }
             settled = true;
+            clearProgress();
             if (process.platform === 'win32') {
               spawn(destFile, [], { detached: true, stdio: 'ignore' }).unref();
               isQuitting = true;

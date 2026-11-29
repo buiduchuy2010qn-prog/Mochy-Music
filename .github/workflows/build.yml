@@ -205,7 +205,7 @@ jobs:
           $buildNum = $env:BUILD_NUM
 
           New-Item -ItemType Directory -Force -Path desktop/build | Out-Null
-          Copy-Item app/src/main/ic_launcher-playstore.png desktop/build/icon.png -Force
+          Copy-Item desktop/renderer/assets/icons/mochy_play_dark.png desktop/build/icon.png -Force
 
           node -e "
             const fs = require('fs');
@@ -217,6 +217,11 @@ jobs:
           "
 
           Push-Location desktop
+          node --check lib/mochy-desktop-utils.js
+          node --check main.js
+          node --check preload.js
+          node --check renderer/app.js
+          npm test
           $env:ELECTRON_SKIP_BINARY_DOWNLOAD = "1"
           $env:ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
           $env:ELECTRON_BUILDER_BINARIES_MIRROR = "https://npmmirror.com/mirrors/electron-builder-binaries/"
@@ -251,7 +256,7 @@ jobs:
           BUILD_NUM: ${{ needs.detect-changes.outputs.build_num }}
         run: |
           mkdir -p desktop/build
-          cp app/src/main/ic_launcher-playstore.png desktop/build/icon.png
+          cp desktop/renderer/assets/icons/mochy_play_dark.png desktop/build/icon.png
 
           node -e "
             const fs = require('fs');
@@ -263,6 +268,11 @@ jobs:
           "
 
           cd desktop
+          node --check lib/mochy-desktop-utils.js
+          node --check main.js
+          node --check preload.js
+          node --check renderer/app.js
+          npm test
           ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install --no-audit --no-fund --ignore-scripts
           ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/" \
           ELECTRON_BUILDER_BINARIES_MIRROR="https://npmmirror.com/mirrors/electron-builder-binaries/" \
