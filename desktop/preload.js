@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('mochyAPI', {
   onOtaProgress: (cb) => safeOn('ota:progress', cb),
   onMediaKey: (cb) => safeOn('media:key', cb),
   onWindowState: (cb) => safeOn('window:state', cb),
+  onWindowVisibility: (cb) => safeOn('window:visibility', cb),
   onAppCommand: (cb) => safeOn('app:command', cb),
   onOpenedLocalFiles: (cb) => safeOn('local:opened-files', cb)
 });

@@ -1,7 +1,7 @@
 {
   "name": "mochy-music-desktop",
-  "version": "12.3.4",
-  "buildNumber": "1304",
+  "version": "12.3.5",
+  "buildNumber": "1305",
   "description": "Mochy Music (Bản Việt Hóa) — Ứng dụng nghe nhạc mã nguồn mở cho Windows & Linux (GPL-3.0)",
   "homepage": "https://github.com/buiduchuy2010qn-prog/Mochy-Music",
   "main": "main.js",

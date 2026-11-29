@@ -60,10 +60,17 @@
   --text-muted: #8A8A90;
   --hairline: rgba(255, 255, 255, 0.08);
   --glass-border: rgba(255, 255, 255, 0.12);
-  --mochy-blur-px: 28px;
+  --mochy-blur-px: 16px;
   --titlebar-h: 38px;
   --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --font-mono: 'Inter', 'Segoe UI', monospace;
+}
+
+body.app-hidden *,
+body.app-hidden *::before,
+body.app-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
 }
 
 * {
@@ -753,8 +760,8 @@ body.floating-layout .mochy-viewport {
 }
 
 body.blur-enabled .desktop-playerbar {
-  background: rgba(12, 12, 14, 0.86);
-  backdrop-filter: blur(var(--mochy-blur-px)) saturate(160%);
+  background: rgba(12, 12, 14, 0.88);
+  backdrop-filter: blur(14px) saturate(140%);
 }
 
 body.floating-layout .desktop-playerbar {
@@ -2740,10 +2747,11 @@ body.blur-enabled .mochy-nav-pill {
 
 .player-sheet-backdrop {
   position: absolute;
-  inset: -40px;
+  inset: -24px;
   background-size: cover;
   background-position: center;
-  filter: blur(65px) brightness(0.3) saturate(150%);
+  filter: blur(32px) brightness(0.28) saturate(140%);
+  transform: translateZ(0);
   z-index: 0;
 }
 
@@ -3053,7 +3061,7 @@ body.blur-enabled .mochy-nav-pill {
 
 .mini-lyrics-ticker-pill {
   width: 100%;
-  background: rgba(34, 34, 38, 0.68);
+  background: rgba(30, 30, 34, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 22px;
   padding: 14px 20px;
@@ -3064,20 +3072,18 @@ body.blur-enabled .mochy-nav-pill {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  backdrop-filter: blur(24px);
 }
 
 .player-lyrics-column {
   height: 100%;
   max-height: 560px;
-  background: rgba(18, 18, 20, 0.62);
+  background: rgba(18, 18, 20, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 26px;
   padding: 20px 24px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  backdrop-filter: blur(28px);
 }
 
 .lyrics-column-head {
@@ -3162,21 +3168,16 @@ body.blur-enabled .mochy-nav-pill {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: rgba(255, 255, 255, 0.36);
+  color: rgba(255, 255, 255, 0.32);
   line-height: 1.35;
   cursor: pointer;
-  transition: color 0.25s ease, transform 0.25s ease, filter 0.25s ease, text-shadow 0.25s ease;
-}
-
-body.component-blur-enabled .lyric-line:not(.active) {
-  filter: blur(1px);
+  transition: color 0.2s ease, transform 0.2s ease;
 }
 
 .lyric-line.active {
   color: #FFFFFF;
   transform: scale(1.02);
-  filter: none !important;
-  text-shadow: 0 0 24px rgba(255, 255, 255, 0.28);
+  text-shadow: 0 0 20px rgba(255, 255, 255, 0.24);
 }
 
 .lyric-line:not(.active) .lyric-word {

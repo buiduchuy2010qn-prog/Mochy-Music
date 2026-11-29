@@ -11,6 +11,7 @@ const {
   selectDesktopReleaseUpdate,
   clampWindowBounds,
   computeMaximizedInsets,
+  shouldHideToTrayOnClose,
   expandCloudThumbUrl,
   compactCloudThumbUrl,
   encodePlaylistCode,
@@ -346,6 +347,15 @@ test('computeMaximizedInsets measures Windows negative-frame overhang across DPI
     { x: 0, y: 0, width: 1920, height: 1040 }
   );
   assert.deepEqual(clean, { top: 0, right: 0, bottom: 0, left: 0 });
+});
+
+test('shouldHideToTrayOnClose hides only when actively playing & tray enabled', () => {
+  assert.equal(shouldHideToTrayOnClose({ closeToTray: true, isQuitting: false, hasTray: true, isPlaying: true }), true);
+  assert.equal(shouldHideToTrayOnClose({ closeToTray: true, isQuitting: false, hasTray: true, isPlaying: false }), false);
+  assert.equal(shouldHideToTrayOnClose({ closeToTray: false, isQuitting: false, hasTray: true, isPlaying: true }), false);
+  assert.equal(shouldHideToTrayOnClose({ closeToTray: true, isQuitting: true, hasTray: true, isPlaying: true }), false);
+  assert.equal(shouldHideToTrayOnClose({ closeToTray: true, isQuitting: false, hasTray: false, isPlaying: true }), false);
+  assert.equal(shouldHideToTrayOnClose({ closeToTray: true, isQuitting: false, hasTray: true, isPlaying: true, forceClose: true }), false);
 });
 
 test('renderer DOM IDs match app.js and files contain zero UTF-8 BOM or prompt()', () => {

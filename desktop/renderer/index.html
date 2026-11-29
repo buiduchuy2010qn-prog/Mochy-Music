@@ -209,7 +209,7 @@
         </div>
         <div class="window-titlebar-drag" id="window-titlebar-drag">
           <svg class="window-mini-mark"><use href="#svg-mochy-mark"></use></svg>
-          <span id="window-version-pill">Mochy Music v12.3.4</span>
+          <span id="window-version-pill">Mochy Music v12.3.5</span>
         </div>
       </div>
 
@@ -228,7 +228,7 @@
         <button type="button" class="win-btn" id="btn-win-max" title="Phóng to / Thu vừa" aria-label="Phóng to hoặc thu vừa">
           <svg viewBox="0 0 10 10"><use href="#svg-win-max" id="svg-win-max-use"></use></svg>
         </button>
-        <button type="button" class="win-btn win-close" id="btn-win-close" title="Ẩn xuống khay hệ thống" aria-label="Đóng cửa sổ">
+        <button type="button" class="win-btn win-close" id="btn-win-close" title="Đóng cửa sổ (Giữ Shift + Nhấp để thoát hẳn ngay)" aria-label="Đóng cửa sổ">
           <svg viewBox="0 0 10 10"><use href="#svg-win-close"></use></svg>
         </button>
       </div>
@@ -310,7 +310,7 @@
             <img src="assets/icons/ic_launcher_anime.webp" alt="Avatar" id="sidebar-avatar-img" />
             <div class="sidebar-profile-meta">
               <div class="sidebar-profile-name" id="sidebar-profile-name">duchuy2010</div>
-              <div class="sidebar-profile-ver" id="sidebar-profile-ver">v12.3.4 • Windows</div>
+              <div class="sidebar-profile-ver" id="sidebar-profile-ver">v12.3.5 • Windows</div>
             </div>
           </button>
         </div>
@@ -583,7 +583,7 @@
               <div class="apk-dark-card version-card" id="btn-open-about-sheet" role="button" tabindex="0">
                 <div>
                   <div class="version-card-sub">Phiên bản &amp; giới thiệu</div>
-                  <div class="version-card-number" id="profile-version-number">12.3.4</div>
+                  <div class="version-card-number" id="profile-version-number">12.3.5</div>
                 </div>
                 <button type="button" class="apk-capsule-pill">Giới thiệu</button>
               </div>
@@ -847,15 +847,15 @@
                 <div class="apk-dark-card">
                   <div class="blur-header-row" style="margin-bottom: 14px;">
                     <div>
-                      <div class="blur-card-title">Thu xuống khay hệ thống khi bấm Đóng (✕)</div>
-                      <div class="version-card-sub">Nhạc tiếp tục phát nền ở System Tray Windows; bật chuột phải biểu tượng khay để thoát hẳn</div>
+                      <div class="blur-card-title">Chạy nền ở khay hệ thống khi đang phát nhạc</div>
+                      <div class="version-card-sub">Khi đang phát nhạc, bấm Đóng (✕) sẽ thu xuống khay hệ thống để nghe tiếp; khi đã dừng nhạc (hoặc giữ Shift + bấm ✕), ứng dụng sẽ thoát hẳn</div>
                     </div>
                     <button type="button" class="mochy-switch active" id="switch-win-close-to-tray" role="switch" aria-checked="true">
                       <span class="mochy-switch-thumb"></span>
                     </button>
                   </div>
                   <div class="apk-card-hairline" style="margin: 12px 0;"></div>
-                  <div class="blur-header-row" style="margin-bottom: 0;">
+                  <div class="blur-header-row" style="margin-bottom: 14px;">
                     <div>
                       <div class="blur-card-title">Chiếm phím Media toàn cục (Global Media Keys)</div>
                       <div class="version-card-sub">Mặc định dùng Windows SMTC để hiện bìa nhạc &amp; điều khiển; bật mục này nếu muốn ép phím bàn phím chỉ dành cho Mochy</div>
@@ -863,6 +863,14 @@
                     <button type="button" class="mochy-switch" id="switch-win-global-keys" role="switch" aria-checked="false">
                       <span class="mochy-switch-thumb"></span>
                     </button>
+                  </div>
+                  <div class="apk-card-hairline" style="margin: 12px 0;"></div>
+                  <div class="blur-header-row" style="margin-bottom: 0;">
+                    <div>
+                      <div class="blur-card-title">Thoát hoàn toàn Mochy Music</div>
+                      <div class="version-card-sub">Dừng mọi tiến trình phát nhạc chạy nền và giải phóng toàn bộ RAM ngay lập tức</div>
+                    </div>
+                    <button type="button" class="apk-capsule-pill" id="btn-settings-quit-app">Thoát hẳn ứng dụng</button>
                   </div>
                 </div>
 
@@ -881,6 +889,7 @@
                     <div class="shortcut-row"><span>Quay lại / Tiến trang</span><kbd class="mochy-kbd">Alt + ← / →</kbd></div>
                     <div class="shortcut-row"><span>Chỉnh âm lượng nhanh</span><kbd class="mochy-kbd">Cuộn chuột ở Loa</kbd></div>
                     <div class="shortcut-row"><span>Menu tùy chọn bài hát</span><kbd class="mochy-kbd">Chuột phải</kbd></div>
+                    <div class="shortcut-row"><span>Thoát hẳn ứng dụng</span><kbd class="mochy-kbd">Ctrl + Shift + Q</kbd></div>
                   </div>
                 </div>
               </div>
@@ -889,7 +898,7 @@
               <div class="settings-subpane" id="subpane-ota" style="display: none;">
                 <div class="apk-dark-card">
                   <div class="version-card-sub">Phiên bản hiện tại trên máy tính</div>
-                  <div class="version-card-number" id="settings-ota-ver">12.3.4</div>
+                  <div class="version-card-number" id="settings-ota-ver">12.3.5</div>
                   <p class="component-blur-desc" id="settings-ota-status" style="margin: 10px 0 18px 0;">
                     Tự động kiểm tra bản cập nhật mới từ GitHub Releases khi khởi động ứng dụng và hỗ trợ cài đè giữ nguyên dữ liệu.
                   </p>
@@ -1319,7 +1328,7 @@
           <img src="assets/icons/mochy_play_dark.png" alt="Mochy" style="width:56px;height:56px;border-radius:16px;" />
           <div>
             <h2 class="share-sheet-title" style="margin:0;">Mochy Music</h2>
-            <div class="version-card-sub" id="about-sheet-version">Phiên bản v12.3.4 (build#1304) • GPL-3.0</div>
+            <div class="version-card-sub" id="about-sheet-version">Phiên bản v12.3.5 (build#1305) • GPL-3.0</div>
           </div>
         </div>
 
@@ -1350,7 +1359,7 @@
       <div class="apk-bottom-sheet">
         <div class="sheet-drag-handle"></div>
         <div class="modder-eyebrow">BẢN CẬP NHẬT MỚI (OTA)</div>
-        <h2 class="share-sheet-title" id="ota-sheet-title" style="margin:6px 0 4px 0;">Mochy Music v12.3.4</h2>
+        <h2 class="share-sheet-title" id="ota-sheet-title" style="margin:6px 0 4px 0;">Mochy Music v12.3.5</h2>
         <div class="version-card-sub" id="ota-sheet-sub">Đã có phiên bản mới sẵn sàng tải về và cài đè.</div>
 
         <div class="ota-changelog-box" id="ota-sheet-notes"></div>

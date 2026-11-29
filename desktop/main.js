@@ -10,6 +10,7 @@ const {
   selectDesktopReleaseUpdate,
   clampWindowBounds,
   computeMaximizedInsets,
+  shouldHideToTrayOnClose,
   durationTextToSeconds,
   encodePlaylistCode,
   decodePlaylistCode,
@@ -36,7 +37,9 @@ let audioWindow = null;
 let ytmWebWindow = null;
 let tray = null;
 let isQuitting = false;
+let isMainWindowVisible = true;
 let audioTelemetryTimer = null;
+let lastSentPlayerTelemetry = null;
 let saveBoundsTimer = null;
 let didShowTrayBalloon = false;
 let activeYouTubeVideoId = null;
@@ -56,10 +59,8 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.mochyy.mochymusic.desktop');
 }
 
-// Configure Chromium flags for smooth background playback and Windows SMTC integration
+// Allow autoplay and OS SMTC while letting Chromium naturally throttle backgrounded UI
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.commandLine.appendSwitch('disable-renderer-backgrounding');
-app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -176,6 +177,34 @@ function getIconPath() {
   return fs.existsSync(fallbackIcon) ? fallbackIcon : undefined;
 }
 
+function quitApplicationCleanly() {
+  if (isQuitting && (!mainWindow || mainWindow.isDestroyed()) && (!audioWindow || audioWindow.isDestroyed())) {
+    app.exit(0);
+    return;
+  }
+  isQuitting = true;
+  activeYouTubeVideoId = null;
+  lastSentPlayerTelemetry = null;
+  clearTimeout(saveBoundsTimer);
+  clearTimeout(audioTelemetryTimer);
+  audioTelemetryTimer = null;
+  try { globalShortcut.unregisterAll(); } catch (_) {}
+  if (tray && !tray.isDestroyed()) {
+    try { tray.destroy(); } catch (_) {}
+    tray = null;
+  }
+  for (const win of [audioWindow, ytmWebWindow, mainWindow]) {
+    if (win && !win.isDestroyed()) {
+      try { win.destroy(); } catch (_) {}
+    }
+  }
+  audioWindow = null;
+  ytmWebWindow = null;
+  mainWindow = null;
+  app.quit();
+  setTimeout(() => app.exit(0), 500).unref();
+}
+
 function createAudioWindow() {
   audioWindow = new BrowserWindow({
     width: 480,
@@ -191,6 +220,9 @@ function createAudioWindow() {
   audioWindow.webContents.setUserAgent(
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
   );
+  // Throttle hidden audio renderer paint rate to 4fps and never let beforeunload block quitting
+  try { audioWindow.webContents.setFrameRate(4); } catch (_) {}
+  audioWindow.webContents.on('will-prevent-unload', (e) => e.preventDefault());
   audioWindow.on('closed', () => { audioWindow = null; });
 }
 
@@ -204,6 +236,13 @@ function injectAudioBridge() {
       window.__mochyAudioInit = true;
       window.__mochyEqState = ${eqJson};
       window.__mochyPendingCmds = [];
+
+      if (!document.getElementById('__mochy-lite-style')) {
+        const st = document.createElement('style');
+        st.id = '__mochy-lite-style';
+        st.textContent = 'ytmusic-nav-bar, ytmusic-player-bar, #side-panel, ytmusic-tab-renderer, ytmusic-browse-response { display: none !important; }';
+        (document.head || document.documentElement).appendChild(st);
+      }
 
       if ('mediaSession' in navigator) {
         const pushCmd = (action, details) => {
@@ -238,6 +277,20 @@ function injectAudioBridge() {
         } catch (_) {}
       };
       window.__mochySetMediaMeta(${metaJson});
+
+      window.__mochyPollState = function() {
+        const cmds = Array.isArray(window.__mochyPendingCmds) ? window.__mochyPendingCmds.splice(0) : [];
+        const v = document.querySelector('video');
+        const adShowing = !!document.querySelector('.ad-showing, .ad-interrupting');
+        if (!v || adShowing) return cmds.length ? { cmdsOnly: true, cmds } : null;
+        return {
+          currentTime: v.currentTime || 0,
+          duration: isFinite(v.duration) ? v.duration : 0,
+          paused: v.paused,
+          ended: v.ended,
+          cmds
+        };
+      };
 
       function skipAds() {
         const adShowing = document.querySelector('.ad-showing, .ad-interrupting');
@@ -297,11 +350,15 @@ function injectAudioBridge() {
         const v = document.querySelector('video');
         if (v) {
           attachEq(v);
+          if (!v.__mochyQualityApplied) {
+            v.__mochyQualityApplied = true;
+            try { document.getElementById('movie_player')?.setPlaybackQualityRange?.('tiny', 'tiny'); } catch (_) {}
+          }
           if (!document.querySelector('.ad-showing') && v.muted && !window.__mochyUserMuted) {
             v.muted = false;
           }
         }
-      }, 300);
+      }, 1000);
     })();
   `;
   audioWindow.webContents.executeJavaScript(script).catch(() => {});
@@ -309,59 +366,86 @@ function injectAudioBridge() {
 
 function startAudioTelemetryLoop() {
   if (audioTelemetryTimer) return;
-  audioTelemetryTimer = setInterval(async () => {
-    if (!activeYouTubeVideoId || !audioWindow || audioWindow.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
+  const scheduleNext = (delayMs) => {
+    if (isQuitting) return;
+    clearTimeout(audioTelemetryTimer);
+    audioTelemetryTimer = setTimeout(tick, delayMs);
+  };
+  const tick = async () => {
+    audioTelemetryTimer = null;
+    if (isQuitting) return;
+    if (!activeYouTubeVideoId || !audioWindow || audioWindow.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) {
+      lastSentPlayerTelemetry = null;
+      scheduleNext(1000);
+      return;
+    }
+    let nextDelay = isMainWindowVisible ? 400 : 1400;
     try {
-      const state = await audioWindow.webContents.executeJavaScript(`
-        (function() {
-          const cmds = Array.isArray(window.__mochyPendingCmds) ? window.__mochyPendingCmds.splice(0) : [];
-          const v = document.querySelector('video');
-          const adShowing = !!document.querySelector('.ad-showing, .ad-interrupting');
-          if (!v || adShowing) return cmds.length ? { cmdsOnly: true, cmds } : null;
-          return {
-            currentTime: v.currentTime || 0,
-            duration: isFinite(v.duration) ? v.duration : 0,
-            paused: v.paused,
-            ended: v.ended,
-            cmds
-          };
-        })();
-      `);
-      if (!state) return;
-      if (Array.isArray(state.cmds) && state.cmds.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
-        for (const cmd of state.cmds) {
-          if (cmd.action === 'play' || cmd.action === 'pause') {
-            mainWindow.webContents.send('media:key', cmd.action);
-          } else if (cmd.action === 'nexttrack') {
-            mainWindow.webContents.send('media:key', 'next');
-          } else if (cmd.action === 'previoustrack') {
-            mainWindow.webContents.send('media:key', 'prev');
-          } else if (cmd.action === 'seekto' && typeof cmd.seekTime === 'number') {
-            mainWindow.webContents.send('media:key', { type: 'seekTo', time: cmd.seekTime });
-          } else if (cmd.action === 'seekforward') {
-            mainWindow.webContents.send('media:key', { type: 'seekDelta', delta: 10 });
-          } else if (cmd.action === 'seekbackward') {
-            mainWindow.webContents.send('media:key', { type: 'seekDelta', delta: -10 });
+      const state = await audioWindow.webContents.executeJavaScript(
+        'window.__mochyPollState ? window.__mochyPollState() : null'
+      );
+      if (state) {
+        if (Array.isArray(state.cmds) && state.cmds.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
+          for (const cmd of state.cmds) {
+            if (cmd.action === 'play' || cmd.action === 'pause') {
+              mainWindow.webContents.send('media:key', cmd.action);
+            } else if (cmd.action === 'nexttrack') {
+              mainWindow.webContents.send('media:key', 'next');
+            } else if (cmd.action === 'previoustrack') {
+              mainWindow.webContents.send('media:key', 'prev');
+            } else if (cmd.action === 'seekto' && typeof cmd.seekTime === 'number') {
+              mainWindow.webContents.send('media:key', { type: 'seekTo', time: cmd.seekTime });
+            } else if (cmd.action === 'seekforward') {
+              mainWindow.webContents.send('media:key', { type: 'seekDelta', delta: 10 });
+            } else if (cmd.action === 'seekbackward') {
+              mainWindow.webContents.send('media:key', { type: 'seekDelta', delta: -10 });
+            }
+          }
+        }
+        if (!state.cmdsOnly && mainWindow && !mainWindow.isDestroyed()) {
+          if (state.paused) nextDelay = isMainWindowVisible ? 950 : 1400;
+          const shouldSend = isMainWindowVisible
+            ? (!lastSentPlayerTelemetry ||
+                lastSentPlayerTelemetry.paused !== state.paused ||
+                lastSentPlayerTelemetry.ended !== state.ended ||
+                (!lastSentPlayerTelemetry.duration && state.duration > 0) ||
+                Math.abs((state.currentTime || 0) - (lastSentPlayerTelemetry.currentTime || 0)) >= 0.08)
+            : !!state.ended;
+
+          if (shouldSend) {
+            lastSentPlayerTelemetry = {
+              currentTime: state.currentTime || 0,
+              duration: state.duration || 0,
+              paused: !!state.paused,
+              ended: !!state.ended
+            };
+            mainWindow.webContents.send('player:state', lastSentPlayerTelemetry);
           }
         }
       }
-      if (!state.cmdsOnly && mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('player:state', {
-          currentTime: state.currentTime,
-          duration: state.duration,
-          paused: state.paused,
-          ended: state.ended
-        });
-      }
     } catch (_) {}
-  }, 350);
+    scheduleNext(nextDelay);
+  };
+  scheduleNext(400);
+}
+
+function pushWindowVisibility() {
+  const visible = !!(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+  isMainWindowVisible = visible;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try { mainWindow.webContents.send('window:visibility', { visible }); } catch (_) {}
+  }
 }
 
 function showAndFocusMainWindow() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
+    return;
+  }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+  pushWindowVisibility();
 }
 
 function pushWindowState() {
@@ -421,15 +505,22 @@ function createMainWindow() {
     }
     mainWindow.show();
     pushWindowState();
+    pushWindowVisibility();
   });
 
   mainWindow.webContents.on('did-finish-load', () => {
     pushWindowState();
+    pushWindowVisibility();
     if (pendingStartupArgs) {
       dispatchParsedCliArgs(pendingStartupArgs);
       pendingStartupArgs = null;
     }
   });
+
+  mainWindow.on('show', pushWindowVisibility);
+  mainWindow.on('hide', pushWindowVisibility);
+  mainWindow.on('minimize', pushWindowVisibility);
+  mainWindow.on('restore', pushWindowVisibility);
 
   mainWindow.on('resize', () => {
     scheduleSaveWindowBounds();
@@ -455,20 +546,36 @@ function createMainWindow() {
   mainWindow.on('leave-full-screen', pushWindowState);
 
   mainWindow.on('close', (e) => {
-    if (windowPrefs.closeToTray !== false && !isQuitting && tray) {
+    const shouldHide = shouldHideToTrayOnClose({
+      closeToTray: windowPrefs.closeToTray,
+      isQuitting,
+      hasTray: !!(tray && !tray.isDestroyed()),
+      isPlaying: !!lastPlayerMeta.isPlaying,
+      forceClose: false
+    });
+    if (shouldHide) {
       e.preventDefault();
       mainWindow.hide();
+      pushWindowVisibility();
       if (process.platform === 'win32' && !didShowTrayBalloon && tray && typeof tray.displayBalloon === 'function') {
         didShowTrayBalloon = true;
         try {
           tray.displayBalloon({
             iconType: 'info',
-            title: 'Mochy Music đang chạy ở khay hệ thống',
-            content: 'Nhạc vẫn tiếp tục phát nền. Nhấp vào biểu tượng Mochy ở khay hệ thống để mở lại hoặc chuột phải để thoát hẳn.'
+            title: 'Mochy Music đang phát nhạc ở khay hệ thống',
+            content: 'Nhấp biểu tượng Mochy ở khay hệ thống để mở lại, hoặc chuột phải chọn "Thoát hẳn ứng dụng".'
           });
         } catch (_) {}
       }
+    } else if (!isQuitting) {
+      e.preventDefault();
+      quitApplicationCleanly();
     }
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    if (!isQuitting) quitApplicationCleanly();
   });
 }
 
@@ -483,14 +590,14 @@ function buildTrayContextMenu() {
   return Menu.buildFromTemplate([
     ...statusItems,
     { label: 'Mở Mochy Music', click: showAndFocusMainWindow },
-    { label: 'Ẩn xuống khay hệ thống', click: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide(); } },
+    { label: 'Ẩn xuống khay hệ thống', click: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.hide(); pushWindowVisibility(); } } },
     { type: 'separator' },
     { label: lastPlayerMeta.isPlaying ? 'Tạm dừng phát' : 'Phát tiếp', click: () => mainWindow?.webContents.send('media:key', 'toggle') },
     { label: 'Bài tiếp theo', click: () => mainWindow?.webContents.send('media:key', 'next') },
     { label: 'Bài trước đó', click: () => mainWindow?.webContents.send('media:key', 'prev') },
     { label: 'Tìm kiếm bài hát', click: () => { showAndFocusMainWindow(); mainWindow?.webContents.send('app:command', 'search'); } },
     { type: 'separator' },
-    { label: 'Thoát hẳn ứng dụng', click: () => { isQuitting = true; app.quit(); } }
+    { label: 'Thoát hẳn ứng dụng', click: quitApplicationCleanly }
   ]);
 }
 
@@ -516,7 +623,10 @@ function createSystemTray() {
     tray = new Tray(img);
     refreshTrayVisuals();
     tray.on('click', () => {
-      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        createMainWindow();
+        return;
+      }
       if (!mainWindow.isVisible() || mainWindow.isMinimized()) {
         showAndFocusMainWindow();
       } else {
@@ -565,6 +675,14 @@ function setupWindowsJumpList() {
         iconIndex: 0,
         title: 'Tìm kiếm bài hát',
         description: 'Mở nhanh thanh tìm kiếm'
+      },
+      {
+        program: process.execPath,
+        arguments: buildArgs('quit'),
+        iconPath: process.execPath,
+        iconIndex: 0,
+        title: 'Thoát hẳn Mochy Music',
+        description: 'Đóng hoàn toàn ứng dụng và tắt phát nền'
       }
     ];
     app.setUserTasks(tasks);
@@ -785,14 +903,23 @@ function mergeDedupTracks(primaryList, secondaryList, limit = 30) {
 
 if (gotSingleInstanceLock) {
   app.on('second-instance', (_event, commandLine) => {
-    showAndFocusMainWindow();
     const parsed = parseCliArgs(commandLine);
+    if (parsed.command === 'quit' || parsed.command === 'force-close') {
+      quitApplicationCleanly();
+      return;
+    }
+    showAndFocusMainWindow();
     if (parsed.command || parsed.filePaths.length > 0) {
       dispatchParsedCliArgs(parsed);
     }
   });
 
   app.whenReady().then(() => {
+    const startupParsed = parseCliArgs(process.argv);
+    if (startupParsed.command === 'quit' || startupParsed.command === 'force-close') {
+      quitApplicationCleanly();
+      return;
+    }
     Menu.setApplicationMenu(null);
     setupAdBlocker();
     createAudioWindow();
@@ -802,7 +929,6 @@ if (gotSingleInstanceLock) {
     startAudioTelemetryLoop();
     applyGlobalMediaKeys(!!windowPrefs.globalMediaKeys);
 
-    const startupParsed = parseCliArgs(process.argv);
     if (startupParsed.command || startupParsed.filePaths.length > 0) {
       pendingStartupArgs = startupParsed;
     }
@@ -811,20 +937,29 @@ if (gotSingleInstanceLock) {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  activeYouTubeVideoId = null;
   clearTimeout(saveBoundsTimer);
-  clearInterval(audioTelemetryTimer);
+  clearTimeout(audioTelemetryTimer);
+  audioTelemetryTimer = null;
   try { globalShortcut.unregisterAll(); } catch (_) {}
+  for (const win of [audioWindow, ytmWebWindow]) {
+    if (win && !win.isDestroyed()) {
+      try { win.destroy(); } catch (_) {}
+    }
+  }
+  audioWindow = null;
+  ytmWebWindow = null;
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin') quitApplicationCleanly();
 });
 
 // ==================== IPC HANDLERS ====================
 ipcMain.handle('app:info', () => ({
   version: pkg.version,
-  buildNumber: pkg.buildNumber || '1304',
-  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1304'}`,
+  buildNumber: pkg.buildNumber || '1305',
+  fullVersionText: `${pkg.version} build#${pkg.buildNumber || '1305'}`,
   platform: process.platform,
   arch: process.arch,
   otaRepoUrl: `https://github.com/${OTA_OWNER}/${OTA_REPO}`,
@@ -832,6 +967,10 @@ ipcMain.handle('app:info', () => ({
 }));
 
 ipcMain.handle('window:control', (_e, cmd) => {
+  if (cmd === 'quit' || cmd === 'force-close') {
+    quitApplicationCleanly();
+    return;
+  }
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (cmd === 'minimize') mainWindow.minimize();
   else if (cmd === 'maximize') {
@@ -841,9 +980,6 @@ ipcMain.handle('window:control', (_e, cmd) => {
     mainWindow.setFullScreen(!mainWindow.isFullScreen());
   } else if (cmd === 'close') {
     mainWindow.close();
-  } else if (cmd === 'quit') {
-    isQuitting = true;
-    app.quit();
   }
 });
 
@@ -917,6 +1053,7 @@ ipcMain.handle('ytm:trending', async (_e, category) => {
 ipcMain.handle('player:load-yt', async (_e, videoId) => {
   if (!videoId) return { ok: false };
   activeYouTubeVideoId = String(videoId);
+  lastSentPlayerTelemetry = null;
   if (!audioWindow || audioWindow.isDestroyed()) createAudioWindow();
   const targetUrl = `https://music.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   await audioWindow.loadURL(targetUrl);
@@ -1290,6 +1427,7 @@ ipcMain.handle('ytm:open-web-window', () => {
     }
   });
   ytmWebWindow.loadURL('https://music.youtube.com/?hl=vi');
+  ytmWebWindow.webContents.on('will-prevent-unload', (e) => e.preventDefault());
   ytmWebWindow.on('closed', () => { ytmWebWindow = null; });
 });
 
@@ -1499,17 +1637,17 @@ ipcMain.handle('ota:check', async () => {
       return { status: 'error', message: 'Không đọc được danh sách bản phát hành trên GitHub' };
     }
 
-    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.4');
+    const picked = selectDesktopReleaseUpdate(releases, process.platform, pkg.version || '12.3.5');
     if (!picked) {
       return {
         status: 'upToDate',
-        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1304'})`
+        currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1305'})`
       };
     }
 
     return {
       status: 'available',
-      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1304'})`,
+      currentVersion: `${pkg.version} (build#${pkg.buildNumber || '1305'})`,
       latestVersion: picked.latestVersion,
       title: picked.newest.name || picked.newest.tag_name,
       tag: picked.newest.tag_name,
@@ -1594,8 +1732,7 @@ ipcMain.handle('ota:install', async (_e, releaseInfo) => {
             clearProgress();
             if (process.platform === 'win32') {
               spawn(destFile, [], { detached: true, stdio: 'ignore' }).unref();
-              isQuitting = true;
-              setTimeout(() => app.quit(), 600);
+              setTimeout(() => quitApplicationCleanly(), 500);
               resolve({ ok: true });
             } else {
               try { fs.chmodSync(destFile, 0o755); } catch (_) {}

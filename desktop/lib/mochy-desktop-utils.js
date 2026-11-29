@@ -999,6 +999,12 @@ function computeMaximizedInsets(bounds, workArea) {
   };
 }
 
+function shouldHideToTrayOnClose({ closeToTray = true, isQuitting = false, hasTray = false, isPlaying = false, forceClose = false } = {}) {
+  if (isQuitting || forceClose || !hasTray) return false;
+  if (closeToTray === false) return false;
+  return Boolean(isPlaying);
+}
+
 module.exports = {
   AUDIO_EXTENSIONS,
   PLAYLIST_CODE_PREFIX,
@@ -1007,6 +1013,7 @@ module.exports = {
   selectDesktopReleaseUpdate,
   clampWindowBounds,
   computeMaximizedInsets,
+  shouldHideToTrayOnClose,
   compactCloudThumbUrl,
   expandCloudThumbUrl,
   isLocalOnlyTrack,
