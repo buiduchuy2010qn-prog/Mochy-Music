@@ -6,6 +6,8 @@ import androidx.media3.common.util.UnstableApi
 import com.mochyy.mochymusic.eq.data.ParametricEQ
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.pow
 
 /** the equalizer: biquads over 16-bit pcm up to 7.1, a new design crossfades in so nothing resets or re-seeks, the peak limiter always runs since toggling its delay would make the music skip */
@@ -132,7 +134,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         var i = 0
         val length = fadeLength.toDouble()
         for (f in 0 until frames) {
-            val g = if (fadePos >= fadeLength) 1.0 else fadePos / length
+            // Raised-cosine S-curve crossfade: zero slope at both ends for click-free soft-bypass & EQ curve morphing
+            val g = if (fadePos >= fadeLength) 1.0 else 0.5 * (1.0 - cos(PI * fadePos / length))
             for (c in 0 until channels) {
                 work[i] = fadeWork[i] + (work[i] - fadeWork[i]) * g
                 i++

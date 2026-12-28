@@ -41,6 +41,7 @@ import com.mochyy.mochymusic.eq.LoudnessSettings
 import com.mochyy.mochymusic.eq.PlaybackSettings
 import com.mochyy.mochymusic.eq.ReverbSettings
 import com.mochyy.mochymusic.eq.SpatialSettings
+import com.mochyy.mochymusic.eq.VocalSettings
 import com.mochyy.mochymusic.eq.VolumeSettings
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import kotlinx.coroutines.delay
@@ -57,9 +58,11 @@ internal fun activeEffects(
     eightD: EightDSettings,
     playback: PlaybackSettings,
     volume: VolumeSettings,
+    vocal: VocalSettings = VocalSettings(),
 ): List<ActiveEffect> = buildList {
     if (reverb.enabled) add(ActiveEffect("reverb", "Reverb"))
-    if (loudness.enabled) add(ActiveEffect("loudness", "Loudness"))
+    if (vocal.enabled) add(ActiveEffect("vocal", "Vocal"))
+    if (loudness.isActive) add(ActiveEffect("loudness", "Loudness"))
     if (spatial.enabled) add(ActiveEffect("spatial", "Spatial"))
     if (eightD.enabled) add(ActiveEffect("eight_d", "8D Audio"))
     if (spatial.surround) add(ActiveEffect("surround", "Surround"))
@@ -72,6 +75,7 @@ internal fun activeEffects(
 @StringRes
 internal fun effectLabelRes(key: String): Int = when (key) {
     "reverb" -> R.string.lab_effect_reverb
+    "vocal" -> R.string.lab_effect_vocal
     "loudness" -> R.string.lab_effect_loudness
     "spatial" -> R.string.lab_effect_spatial
     "eight_d" -> R.string.eight_d_title

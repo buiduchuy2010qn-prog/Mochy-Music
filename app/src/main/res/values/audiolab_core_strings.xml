@@ -24,6 +24,7 @@
     <string name="lab_quality_auto">Auto</string>
     <string name="lab_effects_and_more">%1$s and %2$d more</string>
     <string name="lab_effect_reverb">Reverb</string>
+    <string name="lab_effect_vocal">Vocal</string>
     <string name="lab_effect_loudness">Loudness</string>
     <string name="lab_effect_spatial">Spatial</string>
     <string name="lab_effect_surround">Surround</string>

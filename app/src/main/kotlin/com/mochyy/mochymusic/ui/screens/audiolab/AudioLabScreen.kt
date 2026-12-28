@@ -90,6 +90,7 @@ fun AudioLabScreen(
     val loudness by viewModel.loudness.collectAsState()
     val spatial by viewModel.spatial.collectAsState()
     val eightD by viewModel.eightD.collectAsState()
+    val vocal by viewModel.vocal.collectAsState()
     val playback by viewModel.playback.collectAsState()
     val volume by viewModel.volume.collectAsState()
     val (quality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.AUTO)
@@ -105,7 +106,7 @@ fun AudioLabScreen(
     val firstEntry = firstProvider?.let { id -> modules.firstOrNull { it.module.info.id == id } }
     val (mode) = rememberEnumPreference(CrossmixModeKey, defaultValue = DefaultTransitionMode)
 
-    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume)
+    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, vocal)
 
     AudioLabPage(
         title = LabTitle("Audio", "Lab"),

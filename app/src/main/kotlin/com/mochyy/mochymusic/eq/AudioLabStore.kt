@@ -11,6 +11,7 @@ import com.mochyy.mochymusic.eq.audio.ReplayGainParams
 import com.mochyy.mochymusic.eq.audio.ResponseCurve
 import com.mochyy.mochymusic.eq.audio.SpatialMode
 import com.mochyy.mochymusic.eq.audio.SpatialParams
+import com.mochyy.mochymusic.eq.audio.VocalParams
 import com.mochyy.mochymusic.eq.audio.VolumeCurve
 import com.mochyy.mochymusic.eq.autoeq.AutoEqTuning
 import com.mochyy.mochymusic.eq.autoeq.HeadphoneForm
@@ -85,8 +86,12 @@ data class LoudnessSettings(
     val enabled: Boolean = false,
     val boostDb: Float = 4f,
     val compression: Float = 0.3f,
+    val adaptive: Boolean = false,
+    val adaptiveStrength: Float = 0.65f,
 ) {
-    fun toParams() = LoudnessParams(enabled, boostDb, compression)
+    val isActive: Boolean get() = enabled || adaptive
+
+    fun toParams() = LoudnessParams(enabled, boostDb, compression, adaptive, adaptiveStrength.coerceIn(0f, 1f))
 }
 
 @Serializable
@@ -153,6 +158,22 @@ data class EightDSettings(
     fun toParams() = EightDParams(enabled, rotationSpeedHz, depth, reverbLevel)
 }
 
+@Serializable
+data class VocalSettings(
+    val enabled: Boolean = false,
+    val clarity: Float = 0.55f,
+    val warmth: Float = 0.30f,
+    val deEss: Float = 0.50f,
+) {
+    fun normalized() = copy(
+        clarity = clarity.coerceIn(0f, 1f),
+        warmth = warmth.coerceIn(0f, 1f),
+        deEss = deEss.coerceIn(0f, 1f),
+    )
+
+    fun toParams() = VocalParams(enabled, clarity, warmth, deEss)
+}
+
 /** everything audio lab sets (equalizer and audio fx), each change goes to the players live and is saved a moment later, so a slider can be dragged freely */
 @Singleton
 class AudioLabStore @Inject constructor(
@@ -194,6 +215,9 @@ class AudioLabStore @Inject constructor(
     private val _eightD = MutableStateFlow((load("eight_d") ?: EightDSettings()).normalized())
     val eightD: StateFlow<EightDSettings> = _eightD.asStateFlow()
 
+    private val _vocal = MutableStateFlow((load("vocal") ?: VocalSettings()).normalized())
+    val vocal: StateFlow<VocalSettings> = _vocal.asStateFlow()
+
     /** MusicService applies this to whichever player is playing */
     private val _playback = MutableStateFlow(load("playback") ?: PlaybackSettings())
     val playback: StateFlow<PlaybackSettings> = _playback.asStateFlow()
@@ -230,10 +254,10 @@ class AudioLabStore @Inject constructor(
     /** whether anything here changes the sound: offloaded playback skips every effect, so it has to stay off while this is true */
     val shapesSound: Flow<Boolean> = combine(
         combine(eq, reverb, loudness, spatial, songPreset) { eq, reverb, loudness, spatial, songPreset ->
-            eq.enabled || songPreset != null || reverb.enabled || loudness.enabled || spatial.enabled || spatial.mono
+            eq.enabled || songPreset != null || reverb.enabled || loudness.isActive || spatial.enabled || spatial.mono
         },
-        eightD,
-    ) { others, eightD -> others || eightD.enabled }.distinctUntilChanged()
+        combine(eightD, vocal) { eightD, vocal -> eightD.enabled || vocal.enabled },
+    ) { others, extra -> others || extra }.distinctUntilChanged()
 
     init {
         migrateLegacyEqualizer()
@@ -264,6 +288,13 @@ class AudioLabStore @Inject constructor(
 
     fun updateEightD(transform: (EightDSettings) -> EightDSettings) {
         _eightD.update { transform(it).normalized() }
+        pushFx()
+        recordActiveDeviceEdit()
+        scheduleSave()
+    }
+
+    fun updateVocal(transform: (VocalSettings) -> VocalSettings) {
+        _vocal.update { transform(it).normalized() }
         pushFx()
         recordActiveDeviceEdit()
         scheduleSave()
@@ -301,6 +332,7 @@ class AudioLabStore @Inject constructor(
         eightD = _eightD.value,
         loudness = _loudness.value,
         reverb = _reverb.value,
+        vocal = _vocal.value,
     )
 
     /**
@@ -343,6 +375,7 @@ class AudioLabStore @Inject constructor(
             _eightD.value = normalized.eightD
             _loudness.value = normalized.loudness
             _reverb.value = normalized.reverb
+            _vocal.value = normalized.vocal
             pushEq()
             pushFx()
         } finally {
@@ -563,6 +596,7 @@ class AudioLabStore @Inject constructor(
         audioFx.loudness = _loudness.value.toParams()
         audioFx.spatial = _spatial.value.toParams()
         audioFx.eightD = _eightD.value.toParams()
+        audioFx.vocal = _vocal.value.toParams()
         audioFx.replayGain = _normalize.value.toParams()
         val curve = _volume.value.toCurve()
         if (curve != audioFx.volumeCurve) audioFx.volumeCurve = curve
@@ -595,6 +629,7 @@ class AudioLabStore @Inject constructor(
             putString("loudness", json.encodeToString(LoudnessSettings.serializer(), _loudness.value))
             putString("spatial", json.encodeToString(SpatialSettings.serializer(), _spatial.value))
             putString("eight_d", json.encodeToString(EightDSettings.serializer(), _eightD.value))
+            putString("vocal", json.encodeToString(VocalSettings.serializer(), _vocal.value))
             putString("playback", json.encodeToString(PlaybackSettings.serializer(), _playback.value))
             putString("volume", json.encodeToString(VolumeSettings.serializer(), _volume.value))
             putString("normalize", json.encodeToString(NormalizeSettings.serializer(), _normalize.value))

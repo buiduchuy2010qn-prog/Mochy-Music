@@ -3,7 +3,7 @@
     <string name="fx_title_audio">Âm thanh</string>
 
     <string name="fx_loudness_title">Độ lớn âm</string>
-    <string name="fx_loudness_sub">To và đầy hơn, không bị méo tiếng</string>
+    <string name="fx_loudness_sub">To và đầy hơn, chống vỡ tiếng 4× True-Peak</string>
     <string name="fx_loudness_gentle">Nhẹ</string>
     <string name="fx_loudness_punchy">Mạnh mẽ</string>
     <string name="fx_loudness_night">Chế độ đêm</string>
@@ -11,6 +11,10 @@
     <string name="fx_boost">Tăng</string>
     <string name="fx_compression">Nén</string>
     <string name="fx_compression_note">Nén kéo phần nhỏ tiếng lên gần phần to tiếng. Chế độ đêm giúp tiếng thì thầm và tiếng nổ không chênh lệch nhiều.</string>
+    <string name="fx_adaptive_loudness_title">Bù âm lượng thích ứng (ISO 226)</string>
+    <string name="fx_adaptive_loudness_sub">Tự bù trầm và bổng khi nghe ở mức âm lượng nhỏ</string>
+    <string name="fx_adaptive_loudness_strength">Mức bù âm</string>
+    <string name="fx_adaptive_loudness_note">Mô phỏng đường cong đồng âm lượng thính giác: tự động làm dày bass và giữ độ thoáng khi nghe nhỏ ban đêm, và hoàn toàn trong suốt khi mở lớn.</string>
     <string name="fx_even_out">Cân bằng các bài hát</string>
     <string name="fx_even_out_sub">Phát mọi bài ở cùng độ lớn âm</string>
     <string name="fx_replaygain">REPLAYGAIN</string>
@@ -70,7 +74,7 @@
     <string name="fx_volume_note">Định hình âm lượng riêng của Mochy (thanh trượt của trình phát, hiệu ứng mờ dần và giảm âm). Giới hạn đặt mức to nhất mà ứng dụng sẽ phát.</string>
 
     <string name="fx_reverb_title">Reverb</string>
-    <string name="fx_reverb_sub">Thêm vang cho nhạc</string>
+    <string name="fx_reverb_sub">Vang phòng thu FDN-8 đa kênh tự nhiên</string>
     <string name="fx_reverb_room">Phòng</string>
     <string name="fx_reverb_studio">Phòng thu</string>
     <string name="fx_reverb_bathroom">Phòng tắm</string>
@@ -89,4 +93,14 @@
     <string name="fx_width">Độ rộng</string>
     <string name="fx_pre_delay">Trễ trước</string>
     <string name="fx_low_cut">Cắt trầm</string>
+
+    <string name="fx_vocal_title">Nâng giọng hát động</string>
+    <string name="fx_vocal_sub">Làm nổi giọng ca sĩ tự nhiên, không chói gắt âm gió</string>
+    <string name="fx_vocal_natural">Tự nhiên</string>
+    <string name="fx_vocal_ballad">Ballad</string>
+    <string name="fx_vocal_crisp">Sắc nét</string>
+    <string name="fx_vocal_clarity">Độ rõ giọng hát</string>
+    <string name="fx_vocal_warmth">Độ ấm giọng</string>
+    <string name="fx_vocal_deess">Giảm âm gió (De-esser)</string>
+    <string name="fx_vocal_note">Tự động nâng dải giọng hát ở kênh giữa khi bị nhạc cụ lấn, dịu lại ở điệp khúc lớn và cắt mềm các tiếng “s/x” chói tai.</string>
 </resources>

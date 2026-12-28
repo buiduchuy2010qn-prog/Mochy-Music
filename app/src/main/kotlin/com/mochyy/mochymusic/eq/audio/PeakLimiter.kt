@@ -41,6 +41,7 @@ class PeakLimiter {
     private var envelope = 1.0
     private var holdLeft = 0
     private var frame = 0L
+    private val truePeak = TruePeakDetector()
 
     fun configure(sampleRate: Int, channels: Int) {
         this.channels = channels
@@ -53,6 +54,7 @@ class PeakLimiter {
         minGain = DoubleArray(window)
         minFrame = LongArray(window)
         held = DoubleArray(window)
+        truePeak.configure(channels)
         reset()
     }
 
@@ -69,6 +71,7 @@ class PeakLimiter {
         envelope = 1.0
         holdLeft = 0
         frame = 0
+        truePeak.reset()
     }
 
     /** nothing is being turned down, so all the limiter does right now is delay */
@@ -78,15 +81,15 @@ class PeakLimiter {
     fun process(buffer: DoubleArray, frames: Int) {
         if (channels == 0) return
         if (inPcm) pcmToDoubles()
-        // the usual case, nothing near full scale: skip the gain maths and only delay
-        if (envelope == 1.0 && heldOnes == window && peak(buffer, frames) <= Ceiling) {
+        // the usual case, nothing near full scale (even after 4x inter-sample interpolation): skip gain maths and only delay
+        if (envelope == 1.0 && heldOnes == window && peak(buffer, frames) <= FastBypassThreshold) {
+            truePeak.reset()
             delayOnly(buffer, frames)
             return
         }
         var i = 0
         for (f in 0 until frames) {
-            var peak = 0.0
-            for (c in 0 until channels) peak = max(peak, abs(buffer[i + c]))
+            val peak = truePeak.processFrame(buffer, i)
             val needed = if (peak > Ceiling) Ceiling / peak else 1.0
             if (needed < 1.0) holdLeft = holdFrames else if (holdLeft > 0) holdLeft--
             // drop at once, hold, then recover slowly; the window below turns the drop into a ramp
@@ -222,7 +225,10 @@ class PeakLimiter {
         /** one cycle of a 40 hz bass note */
         private const val HoldSeconds = 0.025
         private const val ReleaseSeconds = 0.15
-        private const val Ceiling = 1.0
+        /** -0.3 dBTP true-peak ceiling: prevents DAC and Bluetooth codec inter-sample clipping */
+        internal const val Ceiling = 0.9660508789898134
+        /** below ~-3.7 dBFS even a worst-case inter-sample overshoot stays under Ceiling */
+        private const val FastBypassThreshold = 0.62
         private const val Settled = 1e-6
 
         /** how much of a bass or mid boost the limiter takes without the song sounding squashed */

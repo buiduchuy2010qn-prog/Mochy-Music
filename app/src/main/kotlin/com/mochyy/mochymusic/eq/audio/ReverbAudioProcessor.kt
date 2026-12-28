@@ -9,7 +9,9 @@ import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.tanh
 
 /** what the reverb plays, every value 0..1 except the two in real units */
@@ -25,7 +27,15 @@ data class ReverbParams(
     val lowCutHz: Float = 180f,
 )
 
-/** a freeverb-style room (eight damped combs into four allpasses per side, the right detuned for width) with a pre-delay and low cut going in so the bass stays dry; gains glide across each buffer so dragging never zips */
+/**
+ * Studio 8-channel Feedback Delay Network (FDN-8) reverb:
+ * - Pre-delay and 1-pole high-pass low-cut so sub-bass stays tight and dry.
+ * - Dual stereo Schroeder input diffusers so sharp transients bloom smoothly without slapback.
+ * - 8 mutually prime delay lines mixed by an energy-preserving 8×8 Fast Walsh-Hadamard matrix,
+ *   with Jot per-line RT60 decay gains, per-line HF absorption damping, DC blocking, and subtle
+ *   quadrature LFO modulation to eliminate metallic comb resonances.
+ * - Orthogonal stereo decorrelated readout and raised-cosine [SoftBypassRamp] for clickless toggling.
+ */
 @UnstableApi
 @Suppress("DEPRECATION")
 class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor {
@@ -38,17 +48,35 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
     private var outputBuffer: ByteBuffer = EMPTY_BUFFER
     private var inputEnded = false
 
-    private var combsL: Array<Comb> = emptyArray()
-    private var combsR: Array<Comb> = emptyArray()
-    private var allpassL: Array<Allpass> = emptyArray()
-    private var allpassR: Array<Allpass> = emptyArray()
-    private var preDelay = FloatArray(1)
+    // Input conditioning: pre-delay + high-pass low-cut + 2 stereo allpass diffusers per channel
+    private var preDelayL = FloatArray(1)
+    private var preDelayR = FloatArray(1)
     private var preDelayIndex = 0
-    private var lowCutState = 0f
-    private var lowCutInput = 0f
+    private var lowCutStateL = 0f
+    private var lowCutInputL = 0f
+    private var lowCutStateR = 0f
+    private var lowCutInputR = 0f
+    private var diffusersL: Array<Allpass> = emptyArray()
+    private var diffusersR: Array<Allpass> = emptyArray()
 
-    // the gains actually applied, gliding toward the settings
-    private var amount = 0f
+    // 8-channel FDN delay lines, absorption filters, and DC blockers
+    private var fdnLines: Array<FloatArray> = emptyArray()
+    private var fdnLengths = IntArray(FdnChannels)
+    private var fdnPos = IntArray(FdnChannels)
+    private val fdnGain = FloatArray(FdnChannels)
+    private val dampState = FloatArray(FdnChannels)
+    private val dcPrevIn = FloatArray(FdnChannels)
+    private val dcPrevOut = FloatArray(FdnChannels)
+
+    // Subtle quadrature LFO modulation on two FDN delay lines to break metallic standing waves
+    private var lfoPhaseA = 0.0
+    private var lfoPhaseB = 0.0
+    private var lfoIncA = 0.0
+    private var lfoIncB = 0.0
+    private var modDepthSamples = 0f
+
+    // Smooth per-buffer parameter glides + click-free raised-cosine soft bypass
+    private val bypass = SoftBypassRamp(ToggleSeconds)
     private var wet1 = 0f
     private var wet2 = 0f
     private var dryGain = 1f
@@ -69,14 +97,13 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
     override fun queueInput(inputBuffer: ByteBuffer) {
         val bytes = inputBuffer.remaining()
         if (bytes == 0) return
-        if (channels == 0) {
+        if (channels == 0 || fdnLines.isEmpty()) {
             inputBuffer.position(inputBuffer.limit())
             return
         }
         val params = service.reverb
-        val target = if (params.enabled) 1f else 0f
         val out = replaceOutputBuffer(bytes)
-        if (target == 0f && amount == 0f) {
+        if (bypass.isSettledOff(params.enabled)) {
             if (!roomEmpty) clearRoom()
             out.put(inputBuffer)
             out.flip()
@@ -85,68 +112,138 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         roomEmpty = false
         val frames = bytes / (2 * channels)
 
-        // room size and damping set the combs once per buffer; they don't zip
-        val feedback = params.roomSize.coerceIn(0f, 1f) * ScaleRoom + OffsetRoom
-        val damp = params.damping.coerceIn(0f, 1f) * ScaleDamp
-        for (c in combsL) c.set(feedback, damp)
-        for (c in combsR) c.set(feedback, damp)
+        // Jot per-channel RT60 decay gains: uniform exponential decay across all 8 delay lengths
+        val room = params.roomSize.coerceIn(0f, 1f)
+        val rt60 = MinRt60Seconds * (MaxRt60Seconds / MinRt60Seconds).pow(room.toDouble())
+        for (k in 0 until FdnChannels) {
+            val g = 10.0.pow(-3.0 * fdnLengths[k] / (sampleRate * rt60))
+            fdnGain[k] = g.toFloat().coerceIn(0.15f, MaxFeedbackGain)
+        }
+
+        // High-frequency absorption inside each FDN feedback path (0 = bright stone, 1 = heavily damped room)
+        val dampCutoff = 14_000.0 * (1200.0 / 14_000.0).pow(params.damping.coerceIn(0f, 1f).toDouble())
+        val dampCoeff = exp(-2.0 * PI * dampCutoff / sampleRate).toFloat().coerceIn(0.01f, 0.94f)
+        val dampOneMinus = 1f - dampCoeff
+        val dcCoeff = exp(-2.0 * PI * DcBlockHz / sampleRate).toFloat()
+
         val delayFrames = (params.preDelayMs.coerceIn(0f, MaxPreDelayMs) / 1000f * sampleRate).roundToInt()
-            .coerceIn(0, preDelay.size - 1)
+            .coerceIn(0, preDelayL.size - 1)
         val lowCut = exp(-2.0 * PI * params.lowCutHz.coerceIn(10f, 2000f) / sampleRate).toFloat()
 
         val width = params.width.coerceIn(0f, 1f)
-        val wetLevel = params.wet.coerceIn(0f, 1f) * ScaleWet
-        val targetWet1 = wetLevel * (width / 2f + 0.5f)
-        val targetWet2 = wetLevel * ((1f - width) / 2f)
+        val wetLevel = params.wet.coerceIn(0f, 1f) * OutputNorm
+        val targetWet1 = wetLevel * (width * 0.5f + 0.5f)
+        val targetWet2 = wetLevel * ((1f - width) * 0.5f)
         val targetDry = params.dry.coerceIn(0f, 1f)
         val targetMix = params.mix.coerceIn(0f, 1f)
 
         val step = 1f / frames
-        val toggleStep = 1f / (sampleRate * ToggleSeconds)
         val dWet1 = (targetWet1 - wet1) * step
         val dWet2 = (targetWet2 - wet2) * step
         val dDry = (targetDry - dryGain) * step
         val dMix = (targetMix - mix) * step
 
         val scale = 1f / 32768f
+        val preLen = preDelayL.size
+        val enabled = params.enabled
+
         for (f in 0 until frames) {
             val inL = inputBuffer.getShort() * scale
             val inR = if (channels == 2) inputBuffer.getShort() * scale else inL
 
-            amount = if (target > amount) minOf(target, amount + toggleStep) else maxOf(target, amount - toggleStep)
+            val amount = bypass.next(enabled)
             wet1 += dWet1
             wet2 += dWet2
             dryGain += dDry
             mix += dMix
 
-            // what goes into the room: mono, pre-delayed, low-cut
-            val send = (inL + inR) * FixedGain
-            preDelay[preDelayIndex] = send
-            var read = preDelayIndex - delayFrames
-            if (read < 0) read += preDelay.size
-            preDelayIndex = if (preDelayIndex + 1 == preDelay.size) 0 else preDelayIndex + 1
-            val delayed = preDelay[read]
-            lowCutState = lowCut * (lowCutState + delayed - lowCutInput)
-            lowCutInput = delayed
-            val input = lowCutState + AntiDenormal
+            // 1. Pre-delay + high-pass low-cut so low bass stays punchy and clean
+            preDelayL[preDelayIndex] = inL
+            preDelayR[preDelayIndex] = inR
+            var preRead = preDelayIndex - delayFrames
+            if (preRead < 0) preRead += preLen
+            preDelayIndex = if (preDelayIndex + 1 == preLen) 0 else preDelayIndex + 1
 
-            var accL = 0f
-            var accR = 0f
-            for (c in combsL) accL += c.process(input)
-            for (a in allpassL) accL = a.process(accL)
-            if (channels == 2) {
-                for (c in combsR) accR += c.process(input)
-                for (a in allpassR) accR = a.process(accR)
-            }
+            val dL = preDelayL[preRead]
+            val dR = preDelayR[preRead]
+            lowCutStateL = lowCut * (lowCutStateL + dL - lowCutInputL)
+            lowCutInputL = dL
+            lowCutStateR = lowCut * (lowCutStateR + dR - lowCutInputR)
+            lowCutInputR = dR
+
+            // 2. Stereo input diffusion
+            var diffL = lowCutStateL + AntiDenormal
+            var diffR = lowCutStateR + AntiDenormal
+            for (ap in diffusersL) diffL = ap.process(diffL)
+            for (ap in diffusersR) diffR = ap.process(diffR)
+
+            // 3. Read all 8 FDN delay lines (with subtle quadrature modulation on lines 0 and 4)
+            lfoPhaseA += lfoIncA
+            if (lfoPhaseA >= TwoPi) lfoPhaseA -= TwoPi
+            lfoPhaseB += lfoIncB
+            if (lfoPhaseB >= TwoPi) lfoPhaseB -= TwoPi
+
+            val s0 = readModulated(0, (sin(lfoPhaseA) * modDepthSamples).toFloat())
+            val s1 = readPlain(1)
+            val s2 = readPlain(2)
+            val s3 = readPlain(3)
+            val s4 = readModulated(4, (sin(lfoPhaseB) * modDepthSamples).toFloat())
+            val s5 = readPlain(5)
+            val s6 = readPlain(6)
+            val s7 = readPlain(7)
+
+            // 4. Orthogonal 8×8 Fast Walsh-Hadamard mixing matrix (H_8 / sqrt(8), 24 adds/subs)
+            val a0 = s0 + s1
+            val a1 = s0 - s1
+            val a2 = s2 + s3
+            val a3 = s2 - s3
+            val a4 = s4 + s5
+            val a5 = s4 - s5
+            val a6 = s6 + s7
+            val a7 = s6 - s7
+
+            val b0 = a0 + a2
+            val b1 = a1 + a3
+            val b2 = a0 - a2
+            val b3 = a1 - a3
+            val b4 = a4 + a6
+            val b5 = a5 + a7
+            val b6 = a4 - a6
+            val b7 = a5 - a7
+
+            val m0 = (b0 + b4) * InvSqrt8
+            val m1 = (b1 + b5) * InvSqrt8
+            val m2 = (b2 + b6) * InvSqrt8
+            val m3 = (b3 + b7) * InvSqrt8
+            val m4 = (b0 - b4) * InvSqrt8
+            val m5 = (b1 - b5) * InvSqrt8
+            val m6 = (b2 - b6) * InvSqrt8
+            val m7 = (b3 - b7) * InvSqrt8
+
+            // 5. Per-channel RT60 gain, HF absorption damping, DC block, and stereo injection
+            val injL = diffL * InputInject
+            val injR = diffR * InputInject
+            writeFdn(0, m0, injL, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(1, m1, injR, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(2, m2, -injL, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(3, m3, -injR, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(4, m4, injL, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(5, m5, injR, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(6, m6, -injL, dampOneMinus, dampCoeff, dcCoeff)
+            writeFdn(7, m7, -injR, dampOneMinus, dampCoeff, dcCoeff)
+
+            // 6. Orthogonal stereo decorrelated readout
+            val tapL = (s0 - s1 + s2 - s3 + s4 - s5 + s6 - s7)
+            val tapR = (s0 + s1 - s2 - s3 + s4 + s5 - s6 - s7)
 
             val g = amount * mix
             if (channels == 2) {
-                val roomL = accL * wet1 + accR * wet2 + inL * dryGain
-                val roomR = accR * wet1 + accL * wet2 + inR * dryGain
+                val roomL = tapL * wet1 + tapR * wet2 + inL * dryGain
+                val roomR = tapR * wet1 + tapL * wet2 + inR * dryGain
                 out.putShort(toPcm(inL + (roomL - inL) * g))
                 out.putShort(toPcm(inR + (roomR - inR) * g))
             } else {
-                val room = accL * (wet1 + wet2) + inL * dryGain
+                val room = (tapL + tapR) * 0.5f * (wet1 + wet2) + inL * dryGain
                 out.putShort(toPcm(inL + (room - inL) * g))
             }
         }
@@ -157,25 +254,89 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         out.flip()
     }
 
+    private fun readPlain(ch: Int): Float {
+        val line = fdnLines[ch]
+        val len = line.size
+        var r = fdnPos[ch] - fdnLengths[ch]
+        if (r < 0) r += len
+        return line[r]
+    }
+
+    private fun readModulated(ch: Int, offsetSamples: Float): Float {
+        val line = fdnLines[ch]
+        val len = line.size
+        val delay = (fdnLengths[ch] + offsetSamples).coerceIn(2f, (len - 2).toFloat())
+        val whole = delay.toInt()
+        val frac = delay - whole
+        var p0 = fdnPos[ch] - whole
+        if (p0 < 0) p0 += len
+        val p1 = if (p0 == 0) len - 1 else p0 - 1
+        return line[p0] + (line[p1] - line[p0]) * frac
+    }
+
+    private fun writeFdn(
+        ch: Int,
+        mixed: Float,
+        inject: Float,
+        dampOneMinus: Float,
+        dampCoeff: Float,
+        dcCoeff: Float,
+    ) {
+        val damped = dampState[ch] * dampCoeff + (mixed * fdnGain[ch]) * dampOneMinus
+        dampState[ch] = damped
+        val dc = damped - dcPrevIn[ch] + dcCoeff * dcPrevOut[ch]
+        dcPrevIn[ch] = damped
+        dcPrevOut[ch] = dc
+        val line = fdnLines[ch]
+        val pos = fdnPos[ch]
+        line[pos] = dc + inject + AntiDenormal
+        fdnPos[ch] = if (pos + 1 == line.size) 0 else pos + 1
+    }
+
     private fun clearRoom() {
-        combsL.forEach { it.clear() }
-        combsR.forEach { it.clear() }
-        allpassL.forEach { it.clear() }
-        allpassR.forEach { it.clear() }
-        preDelay.fill(0f)
-        lowCutState = 0f
-        lowCutInput = 0f
+        diffusersL.forEach { it.clear() }
+        diffusersR.forEach { it.clear() }
+        fdnLines.forEach { it.fill(0f) }
+        fdnPos.fill(0)
+        dampState.fill(0f)
+        dcPrevIn.fill(0f)
+        dcPrevOut.fill(0f)
+        preDelayL.fill(0f)
+        preDelayR.fill(0f)
+        preDelayIndex = 0
+        lowCutStateL = 0f
+        lowCutInputL = 0f
+        lowCutStateR = 0f
+        lowCutInputR = 0f
         roomEmpty = true
     }
 
     private fun build(rate: Int) {
-        val k = rate / 44_100f
-        combsL = Array(CombTuning.size) { Comb((CombTuning[it] * k).roundToInt()) }
-        combsR = Array(CombTuning.size) { Comb(((CombTuning[it] + StereoSpread) * k).roundToInt()) }
-        allpassL = Array(AllpassTuning.size) { Allpass((AllpassTuning[it] * k).roundToInt()) }
-        allpassR = Array(AllpassTuning.size) { Allpass(((AllpassTuning[it] + StereoSpread) * k).roundToInt()) }
-        preDelay = FloatArray((rate * MaxPreDelayMs / 1000f).roundToInt() + 2)
+        val k = rate / 44_100.0
+        val pad = (MaxModDepthMs * rate / 1000.0).roundToInt().coerceAtLeast(4) + 4
+        modDepthSamples = (ModDepthMs * rate / 1000.0).toFloat().coerceAtMost((pad - 3).toFloat())
+        lfoIncA = TwoPi * LfoHzA / rate
+        lfoIncB = TwoPi * LfoHzB / rate
+
+        val used = HashSet<Int>(FdnChannels)
+        fdnLengths = IntArray(FdnChannels) { idx ->
+            var len = (BaseFdnDelays[idx] * k).roundToInt().coerceAtLeast(29)
+            if (len % 2 == 0) len++
+            while (len in used) len += 2
+            used += len
+            len
+        }
+        fdnLines = Array(FdnChannels) { idx -> FloatArray(fdnLengths[idx] + pad) }
+        fdnPos = IntArray(FdnChannels)
+
+        diffusersL = Array(DiffuserDelaysL.size) { Allpass((DiffuserDelaysL[it] * k).roundToInt().coerceAtLeast(7)) }
+        diffusersR = Array(DiffuserDelaysR.size) { Allpass((DiffuserDelaysR[it] * k).roundToInt().coerceAtLeast(7)) }
+
+        val preSize = (rate * MaxPreDelayMs / 1000.0).roundToInt() + 2
+        preDelayL = FloatArray(preSize)
+        preDelayR = FloatArray(preSize)
         preDelayIndex = 0
+        bypass.configure(rate)
         roomEmpty = false
         clearRoom()
     }
@@ -217,13 +378,12 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
             // a seek: the old room's tail belongs to music that's no longer playing
             clearRoom()
         }
-        // after a seek or a new track, start where the settings are rather than fading in
         val params = service.reverb
-        amount = if (params.enabled) 1f else 0f
+        bypass.snap(params.enabled)
         val width = params.width.coerceIn(0f, 1f)
-        val wetLevel = params.wet.coerceIn(0f, 1f) * ScaleWet
-        wet1 = wetLevel * (width / 2f + 0.5f)
-        wet2 = wetLevel * ((1f - width) / 2f)
+        val wetLevel = params.wet.coerceIn(0f, 1f) * OutputNorm
+        wet1 = wetLevel * (width * 0.5f + 0.5f)
+        wet2 = wetLevel * ((1f - width) * 0.5f)
         dryGain = params.dry.coerceIn(0f, 1f)
         mix = params.mix.coerceIn(0f, 1f)
     }
@@ -235,43 +395,16 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         channels = 0
     }
 
-    private class Comb(size: Int) {
-        private val line = FloatArray(size.coerceAtLeast(1))
-        private var index = 0
-        private var store = 0f
-        private var feedback = 0.84f
-        private var damp1 = 0.2f
-        private var damp2 = 0.8f
-
-        fun set(feedback: Float, damp: Float) {
-            this.feedback = feedback
-            damp1 = damp
-            damp2 = 1f - damp
-        }
-
-        fun process(input: Float): Float {
-            val output = line[index]
-            store = output * damp2 + store * damp1
-            line[index] = input + store * feedback
-            index = if (index + 1 == line.size) 0 else index + 1
-            return output
-        }
-
-        fun clear() {
-            line.fill(0f)
-            store = 0f
-        }
-    }
-
     private class Allpass(size: Int) {
         private val line = FloatArray(size.coerceAtLeast(1))
         private var index = 0
 
         fun process(input: Float): Float {
             val buffered = line[index]
-            line[index] = input + buffered * 0.5f
+            val v = input - buffered * DiffuserGain
+            line[index] = v
             index = if (index + 1 == line.size) 0 else index + 1
-            return buffered - input
+            return buffered + v * DiffuserGain
         }
 
         fun clear() = line.fill(0f)
@@ -280,20 +413,34 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
     companion object {
         private val EMPTY_BUFFER: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
 
-        // jezar's freeverb tunings, in samples at 44.1 khz
-        private val CombTuning = intArrayOf(1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617)
-        private val AllpassTuning = intArrayOf(556, 441, 341, 225)
-        private const val StereoSpread = 23
-        private const val FixedGain = 0.015f
-        private const val ScaleWet = 3f
-        private const val ScaleDamp = 0.4f
-        private const val ScaleRoom = 0.28f
-        private const val OffsetRoom = 0.7f
+        private const val FdnChannels = 8
+        private const val InvSqrt8 = 0.35355339f
+        private const val TwoPi = 2.0 * PI
+
+        // Mutually prime FDN delay lengths (samples @ 44.1 kHz, ~13.3 ms to ~58.0 ms)
+        private val BaseFdnDelays = intArrayOf(587, 733, 919, 1153, 1429, 1747, 2113, 2557)
+        private val DiffuserDelaysL = intArrayOf(131, 211)
+        private val DiffuserDelaysR = intArrayOf(157, 241)
+        private const val DiffuserGain = 0.55f
+
+        private const val MinRt60Seconds = 0.25
+        private const val MaxRt60Seconds = 4.50
+        private const val MaxFeedbackGain = 0.985f
+        private const val DcBlockHz = 18.0
+        private const val InputInject = 0.42f
+        private const val OutputNorm = 0.28f
+
+        private const val LfoHzA = 0.37
+        private const val LfoHzB = 0.53
+        private const val ModDepthMs = 0.08
+        private const val MaxModDepthMs = 0.12
+
         private const val MaxPreDelayMs = 150f
         private const val ToggleSeconds = 0.15f
         private const val AntiDenormal = 1e-18f
+        private const val Knee = 0.89f
 
-        /** a soft knee above -1 db instead of a hard clip: a full room adds level on loud songs */
+        /** soft knee above -1 dB instead of hard clip on dense orchestral / vocal rooms */
         private fun toPcm(sample: Float): Short {
             val a = abs(sample)
             val shaped = if (a <= Knee) sample else {
@@ -303,7 +450,5 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
             val s = (shaped * 32767f).roundToInt()
             return s.coerceIn(-32768, 32767).toShort()
         }
-
-        private const val Knee = 0.89f
     }
 }

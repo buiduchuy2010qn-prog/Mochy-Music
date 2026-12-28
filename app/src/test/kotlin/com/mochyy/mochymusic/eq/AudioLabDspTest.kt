@@ -3,15 +3,20 @@ package com.mochyy.mochymusic.eq
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import com.mochyy.mochymusic.eq.audio.CustomEqualizerAudioProcessor
+import com.mochyy.mochymusic.eq.audio.DynamicVocalAudioProcessor
 import com.mochyy.mochymusic.eq.audio.EightDAudioProcessor
 import com.mochyy.mochymusic.eq.audio.EightDParams
 import com.mochyy.mochymusic.eq.audio.LoudnessAudioProcessor
 import com.mochyy.mochymusic.eq.audio.LoudnessParams
+import com.mochyy.mochymusic.eq.audio.PeakLimiter
 import com.mochyy.mochymusic.eq.audio.ReverbAudioProcessor
 import com.mochyy.mochymusic.eq.audio.ReverbParams
+import com.mochyy.mochymusic.eq.audio.SoftBypassRamp
 import com.mochyy.mochymusic.eq.audio.SpatialAudioProcessor
 import com.mochyy.mochymusic.eq.audio.SpatialMode
 import com.mochyy.mochymusic.eq.audio.SpatialParams
+import com.mochyy.mochymusic.eq.audio.TruePeakDetector
+import com.mochyy.mochymusic.eq.audio.VocalParams
 import com.mochyy.mochymusic.eq.data.FilterType
 import com.mochyy.mochymusic.eq.data.ParametricEQ
 import com.mochyy.mochymusic.eq.data.ParametricEQBand
@@ -27,6 +32,7 @@ import kotlin.math.log10
 import kotlin.math.sin
 
 /** Audio Lab's processors on synthetic signals: they must do what they say and never click. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Suppress("DEPRECATION")
 class AudioLabDspTest {
 
@@ -325,5 +331,151 @@ class AudioLabDspTest {
         val out = run(spatial, input)
         assertTrue("192 kHz speaker output went unexpectedly quiet: ${rmsDb(out)} dB", rmsDb(out) > -30.0)
         assertTrue("192 kHz speaker output clipped", out.maxOf { abs(it.toInt()) } < 32_767)
+    }
+
+    @Test
+    fun `true-peak detector catches inter-sample peaks and PeakLimiter tames them below 0 dBTP`() {
+        // Nyquist/4 pattern [+0.92, +0.92, -0.92, -0.92]: sample peak = 0.92, true inter-sample peak ~ 1.30 (+2.3 dBTP)
+        val detector = TruePeakDetector().apply { configure(2) }
+        val frames = 1024
+        val hot = DoubleArray(frames * 2) { idx ->
+            val f = idx / 2
+            if ((f % 4) < 2) 0.92 else -0.92
+        }
+        var rawTp = 0.0
+        for (f in 0 until frames) {
+            val tp = detector.processFrame(hot, f * 2)
+            if (f > 24 && tp > rawTp) rawTp = tp
+        }
+        assertTrue("Expected true peak > 1.20 (+1.6 dBTP), got $rawTp", rawTp > 1.20)
+
+        // Feed the same inter-sample-hot signal through PeakLimiter and verify steady-state true peak stays <= 0.985
+        val limiter = PeakLimiter().apply { configure(rate, 2) }
+        val processed = hot.copyOf()
+        limiter.process(processed, frames)
+        val postDetector = TruePeakDetector().apply { configure(2) }
+        var limitedTp = 0.0
+        for (f in 0 until frames) {
+            val tp = postDetector.processFrame(processed, f * 2)
+            if (f > limiter.latencyFrames + 64 && tp > limitedTp) limitedTp = tp
+        }
+        assertTrue("Expected limited true peak <= 0.985 (< 0 dBTP), got $limitedTp", limitedTp <= 0.985)
+    }
+
+    @Test
+    fun `soft bypass ramp transitions smoothly with zero step discontinuity`() {
+        val ramp = SoftBypassRamp(durationSeconds = 0.05f).apply {
+            configure(rate)
+            snap(false)
+        }
+        assertTrue(ramp.isSettledOff(false))
+        var prev = 0f
+        var maxDelta = 0f
+        val totalFrames = (rate * 0.06).toInt()
+        repeat(totalFrames) {
+            val g = ramp.next(true)
+            maxDelta = maxOf(maxDelta, abs(g - prev))
+            prev = g
+        }
+        assertEquals(1f, prev, 1e-4f)
+        assertTrue("Cosine ramp max step should stay smooth (< 0.002), got $maxDelta", maxDelta < 0.002f)
+    }
+
+    @Test
+    fun `FDN-8 reverb produces wide stereo decorrelated decay and stays stable at 192 kHz`() {
+        val fx = AudioFxService()
+        fx.reverb = ReverbParams(enabled = true, mix = 1f, roomSize = 0.75f, damping = 0.4f, wet = 0.75f, width = 1f)
+        val reverb = ReverbAudioProcessor(fx)
+        configure(reverb)
+
+        // Mono centered impulse burst should bloom into decorrelated stereo L != R in the tail
+        val burst = stereo(rate * 2) { f ->
+            val v = if (f < 1500) 0.5 * sin(2 * PI * 600.0 * f / rate) else 0.0
+            v to v
+        }
+        val out = run(reverb, burst)
+        var diffEnergy = 0.0
+        for (i in (rate / 4 * 2) until (rate * 2) step 2) {
+            val d = (out[i] - out[i + 1]) / 32768.0
+            diffEnergy += d * d
+        }
+        assertTrue("FDN-8 stereo tail should have non-zero L/R decorrelation", diffEnergy > 1e-3)
+
+        // Stability at 192 kHz with high roomSize
+        val hiRateReverb = ReverbAudioProcessor(fx)
+        hiRateReverb.configure(AudioProcessor.AudioFormat(192_000, 2, C.ENCODING_PCM_16BIT))
+        hiRateReverb.flush()
+        val hiInput = stereo(8192) { f ->
+            val v = if (f < 2048) 0.4 * sin(2 * PI * 440.0 * f / 192_000) else 0.0
+            v to v
+        }
+        val hiOut = run(hiRateReverb, hiInput)
+        assertTrue("192 kHz FDN-8 should remain bounded", hiOut.maxOf { abs(it.toInt()) } < 32_767)
+    }
+
+    @Test
+    fun `dynamic vocal enhancer lifts vocals, tames sibilance, leaves sub-bass untouched, and toggles clicklessly`() {
+        val fx = AudioFxService()
+        val vocal = DynamicVocalAudioProcessor(fx)
+        configure(vocal)
+
+        // Off by default: exact passthrough
+        val dry = sine(2000.0, 0.2, rate / 2)
+        assertArrayEquals(dry, run(vocal, dry))
+
+        // Enabled: boosts 2.6 kHz centered vocal band while leaving 60 Hz sub-bass untouched
+        fx.vocal = VocalParams(enabled = true, clarity = 0.85f, warmth = 0.3f, deEss = 0.9f)
+        vocal.flush()
+        val midTone = sine(2600.0, 0.15, rate)
+        val boosted = run(vocal, midTone)
+        assertTrue(
+            "Expected vocal clarity lift at 2.6 kHz, got ${rmsDb(boosted) - rmsDb(midTone)} dB",
+            rmsDb(boosted) > rmsDb(midTone) + 1.5,
+        )
+
+        vocal.flush()
+        val subBass = sine(60.0, 0.25, rate)
+        val bassOut = run(vocal, subBass)
+        assertEquals(0.0, rmsDb(bassOut) - rmsDb(subBass), 0.35)
+
+        // Sibilance guard attenuates hot 7.2 kHz peaks
+        vocal.flush()
+        val sibilance = sine(7200.0, 0.35, rate)
+        val deEssed = run(vocal, sibilance)
+        assertTrue(
+            "Expected de-esser attenuation at 7.2 kHz, got ${rmsDb(deEssed) - rmsDb(sibilance)} dB",
+            rmsDb(deEssed) < rmsDb(sibilance) - 1.5,
+        )
+
+        // Live toggle off mid-stream stays click-free
+        val liveInput = sine(440.0, 0.35, rate)
+        val liveOut = run(vocal, liveInput) { block ->
+            if (block == 10) fx.vocal = fx.vocal.copy(enabled = false)
+            if (block == 25) fx.vocal = fx.vocal.copy(enabled = true)
+        }
+        assertTrue("Live vocal toggle should remain click-free", maxStep(liveOut) < maxStep(liveInput) * 3)
+    }
+
+    @Test
+    fun `adaptive loudness compensates bass at low listening volume and stays transparent at high volume`() {
+        val fx = AudioFxService()
+        fx.loudness = LoudnessParams(enabled = false, adaptive = true, adaptiveStrength = 0.8f)
+        val loud = LoudnessAudioProcessor(fx)
+
+        // At 95% listening volume: transparent (0 dB boost)
+        fx.playbackVolume = 0.95f
+        configure(loud)
+        val bass = sine(60.0, 0.2, rate)
+        val highVolOut = run(loud, bass)
+        assertEquals(0.0, rmsDb(highVolOut) - rmsDb(bass), 0.35)
+
+        // At 20% listening volume: clear ISO 226 bass compensation (> +2.5 dB)
+        fx.playbackVolume = 0.20f
+        loud.flush()
+        val lowVolOut = run(loud, bass)
+        assertTrue(
+            "Expected ISO 226 low-volume bass boost > +2.5 dB, got ${rmsDb(lowVolOut) - rmsDb(bass)} dB",
+            rmsDb(lowVolOut) > rmsDb(bass) + 2.5,
+        )
     }
 }

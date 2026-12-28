@@ -69,9 +69,10 @@ fun AudioFxScreen(
     val loudness by viewModel.loudness.collectAsState()
     val spatial by viewModel.spatial.collectAsState()
     val eightD by viewModel.eightD.collectAsState()
+    val vocal by viewModel.vocal.collectAsState()
     val playback by viewModel.playback.collectAsState()
     val volume by viewModel.volume.collectAsState()
-    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume)
+    val effects = activeEffects(reverb, loudness, spatial, eightD, playback, volume, vocal)
 
     AudioLabPage(
         title = LabTitle(stringResource(R.string.fx_title_audio), "FX", firstSize = 40.sp, secondSize = 84.sp, firstDim = true),
@@ -80,9 +81,11 @@ fun AudioFxScreen(
     ) {
         ReverbCard(viewModel)
         Spacer(Modifier.height(14.dp))
-        EightDAudioCard(viewModel)
+        VocalCard(viewModel)
         Spacer(Modifier.height(14.dp))
         LoudnessCard(viewModel)
+        Spacer(Modifier.height(14.dp))
+        EightDAudioCard(viewModel)
         Spacer(Modifier.height(14.dp))
         SpatialCard(viewModel)
         Spacer(Modifier.height(14.dp))
@@ -171,6 +174,32 @@ private fun LoudnessCard(viewModel: AudioLabViewModel) {
             }
         },
         footer = {
+            Spacer(Modifier.height(6.dp))
+            LabToggleRow(
+                title = stringResource(R.string.fx_adaptive_loudness_title),
+                subtitle = stringResource(R.string.fx_adaptive_loudness_sub),
+                checked = loudness.adaptive,
+                onCheckedChange = { on -> viewModel.updateLoudness { it.copy(adaptive = on) } },
+            )
+            LabCollapsible(loudness.adaptive) {
+                Spacer(Modifier.height(4.dp))
+                LabPanel {
+                    LabSlider(
+                        label = stringResource(R.string.fx_adaptive_loudness_strength),
+                        valueText = pct(loudness.adaptiveStrength),
+                        value = loudness.adaptiveStrength,
+                        onValueChange = { v ->
+                            viewModel.updateLoudness { it.copy(adaptiveStrength = (v * 100).roundToInt() / 100f) }
+                        },
+                        valueRange = 0f..1f,
+                    )
+                    Text(
+                        stringResource(R.string.fx_adaptive_loudness_note),
+                        fontFamily = InterFontFamily, fontSize = 12.sp, lineHeight = 16.sp, color = LabColors.Secondary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
             Spacer(Modifier.height(6.dp))
             LabToggleRow(stringResource(R.string.fx_even_out), stringResource(R.string.fx_even_out_sub), normalize, onNormalize)
             val rg by viewModel.normalize.collectAsState()

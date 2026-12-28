@@ -240,7 +240,7 @@ private fun rememberStatCards(service: MusicService, mediaId: String, durationMs
             spatial = spatial.enabled,
             mono = spatial.mono,
             reverb = reverb.enabled,
-            loudness = loudness.enabled,
+            loudness = loudness.isActive,
             volumeCurve = curve.enabled,
             normalize = normalize,
             skipSilence = skipSilence,

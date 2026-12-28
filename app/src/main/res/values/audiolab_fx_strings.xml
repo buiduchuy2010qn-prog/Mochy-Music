@@ -3,7 +3,7 @@
     <string name="fx_title_audio">Audio</string>
 
     <string name="fx_loudness_title">Loudness</string>
-    <string name="fx_loudness_sub">Louder and fuller, never clipping</string>
+    <string name="fx_loudness_sub">Fuller sound with 4× True-Peak protection</string>
     <string name="fx_loudness_gentle">Gentle</string>
     <string name="fx_loudness_punchy">Punchy</string>
     <string name="fx_loudness_night">Night mode</string>
@@ -11,6 +11,10 @@
     <string name="fx_boost">Boost</string>
     <string name="fx_compression">Compression</string>
     <string name="fx_compression_note">Compression lifts the quiet parts up toward the loud ones. Night mode keeps whispers and explosions close.</string>
+    <string name="fx_adaptive_loudness_title">Adaptive loudness (ISO 226)</string>
+    <string name="fx_adaptive_loudness_sub">Automatically compensates bass and treble when listening at low volume</string>
+    <string name="fx_adaptive_loudness_strength">Compensation</string>
+    <string name="fx_adaptive_loudness_note">Follows human equal-loudness hearing curves: gently enriches bass and air at quiet late-night volumes and stays transparent at high volume.</string>
     <string name="fx_even_out">Even out songs</string>
     <string name="fx_even_out_sub">Plays every song at the same loudness</string>
     <string name="fx_replaygain">REPLAYGAIN</string>
@@ -70,7 +74,7 @@
     <string name="fx_volume_note">Shapes Mochy\'s own volume (the player\'s slider, fades and ducking). The limit caps how loud the app ever plays.</string>
 
     <string name="fx_reverb_title">Reverb</string>
-    <string name="fx_reverb_sub">Reverb the music</string>
+    <string name="fx_reverb_sub">FDN-8 studio room acoustics</string>
     <string name="fx_reverb_room">Room</string>
     <string name="fx_reverb_studio">Studio</string>
     <string name="fx_reverb_bathroom">Bathroom</string>
@@ -89,4 +93,14 @@
     <string name="fx_width">Width</string>
     <string name="fx_pre_delay">Pre-delay</string>
     <string name="fx_low_cut">Low cut</string>
+
+    <string name="fx_vocal_title">Dynamic vocal enhancer</string>
+    <string name="fx_vocal_sub">Brings lead vocals forward naturally without harsh sibilance</string>
+    <string name="fx_vocal_natural">Natural</string>
+    <string name="fx_vocal_ballad">Ballad</string>
+    <string name="fx_vocal_crisp">Crisp</string>
+    <string name="fx_vocal_clarity">Vocal clarity</string>
+    <string name="fx_vocal_warmth">Body warmth</string>
+    <string name="fx_vocal_deess">Sibilance guard</string>
+    <string name="fx_vocal_note">Enhances the centered vocal band dynamically when buried under instruments, eases back on loud choruses, and softens sharp “s/sh” peaks.</string>
 </resources>

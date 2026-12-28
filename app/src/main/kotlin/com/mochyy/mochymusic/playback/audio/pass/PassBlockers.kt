@@ -20,6 +20,7 @@ import com.mochyy.mochymusic.eq.LoudnessSettings
 import com.mochyy.mochymusic.eq.PlaybackSettings
 import com.mochyy.mochymusic.eq.ReverbSettings
 import com.mochyy.mochymusic.eq.SpatialSettings
+import com.mochyy.mochymusic.eq.VocalSettings
 import com.mochyy.mochymusic.eq.VolumeSettings
 import com.mochyy.mochymusic.extensions.toEnum
 import kotlinx.serialization.Serializable
@@ -36,11 +37,12 @@ data class LabSound(
     val playback: PlaybackSettings,
     val volume: VolumeSettings,
     val eightD: EightDSettings = EightDSettings(),
+    val vocal: VocalSettings = VocalSettings(),
 )
 
 fun passBlockersOf(prefs: Preferences, lab: LabSound, playerVolume: Float): Set<PassBlocker> = buildSet {
     if (lab.eq.enabled) add(PassBlocker.EQUALIZER)
-    if (lab.reverb.enabled || lab.loudness.enabled || lab.spatial.enabled || lab.spatial.mono || lab.eightD.enabled) {
+    if (lab.reverb.enabled || lab.loudness.isActive || lab.spatial.enabled || lab.spatial.mono || lab.eightD.enabled || lab.vocal.enabled) {
         add(PassBlocker.AUDIO_FX)
     }
     if (playerVolume < 0.999f || (lab.volume.enabled && lab.volume.limit < 0.999f)) add(PassBlocker.VOLUME)
@@ -70,6 +72,8 @@ data class PassBlockersBefore(
     val volumeLimit: Float,
     val playerVolume: Float,
     val eightD: Boolean = false,
+    val adaptiveLoudness: Boolean = false,
+    val vocal: Boolean = false,
 ) {
     companion object {
         /** null keys stay null, so a setting that was never touched goes back to its default rather than to a guess */
@@ -89,6 +93,8 @@ data class PassBlockersBefore(
             volumeLimit = store.volume.value.limit,
             playerVolume = playerVolume,
             eightD = store.eightD.value.enabled,
+            adaptiveLoudness = store.loudness.value.adaptive,
+            vocal = store.vocal.value.enabled,
         )
     }
 }
@@ -110,9 +116,10 @@ fun MutablePreferences.restorePassBlockers(before: PassBlockersBefore) {
 fun AudioLabStore.restorePassBlockers(before: PassBlockersBefore) {
     updateEq { it.copy(enabled = before.eq) }
     updateReverb { it.copy(enabled = before.reverb) }
-    updateLoudness { it.copy(enabled = before.loudness) }
+    updateLoudness { it.copy(enabled = before.loudness, adaptive = before.adaptiveLoudness) }
     updateSpatial { it.copy(enabled = before.spatial, mono = before.mono) }
     updateEightD { it.copy(enabled = before.eightD) }
+    updateVocal { it.copy(enabled = before.vocal) }
     updatePlayback { before.playback }
     updateVolume { it.copy(limit = before.volumeLimit) }
 }
@@ -131,9 +138,10 @@ fun MutablePreferences.clearPassBlockers() {
 fun AudioLabStore.clearPassBlockers() {
     updateEq { it.copy(enabled = false) }
     updateReverb { it.copy(enabled = false) }
-    updateLoudness { it.copy(enabled = false) }
+    updateLoudness { it.copy(enabled = false, adaptive = false) }
     updateSpatial { it.copy(enabled = false, mono = false) }
     updateEightD { it.copy(enabled = false) }
+    updateVocal { it.copy(enabled = false) }
     updatePlayback { PlaybackSettings() }
     updateVolume { it.copy(limit = 1f) }
 }

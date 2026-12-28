@@ -10,9 +10,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.database.SQLException
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -188,6 +190,7 @@ import com.mochyy.mochymusic.eq.AudioFxService
 import com.mochyy.mochymusic.eq.AudioLabStore
 import com.mochyy.mochymusic.eq.EqualizerService
 import com.mochyy.mochymusic.eq.audio.CustomEqualizerAudioProcessor
+import com.mochyy.mochymusic.eq.audio.DynamicVocalAudioProcessor
 import com.mochyy.mochymusic.eq.audio.EightDAudioProcessor
 import com.mochyy.mochymusic.eq.audio.LoudnessAudioProcessor
 import com.mochyy.mochymusic.eq.audio.ReverbAudioProcessor
@@ -951,6 +954,15 @@ class MusicService :
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         setupAudioFocusRequest()
+        updateAdaptivePlaybackVolume()
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                systemVolumeReceiver,
+                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
 
         mediaLibrarySessionCallback.apply {
             service = this@MusicService
@@ -1130,6 +1142,7 @@ class MusicService :
             // crossfade, and setting it here mid-blend jumped the new song straight to full
             if (!transport.isFading && !isCrossfading) player.volume = it
             if (crossmixDirector.isTransitioning) fadingPlayer?.volume = it
+            updateAdaptivePlaybackVolume()
         }
 
         playerVolume.debounce(1000).collect(scope) { volume ->
@@ -1140,11 +1153,11 @@ class MusicService :
 
         val labSound = combine(
             combine(audioLab.eq, audioLab.reverb, audioLab.loudness, ::Triple),
-            combine(audioLab.spatial, audioLab.eightD, ::Pair),
+            combine(audioLab.spatial, audioLab.eightD, audioLab.vocal, ::Triple),
             audioLab.playback,
             audioLab.volume,
-        ) { (eq, reverb, loudness), (spatial, eightD), playback, volume ->
-            LabSound(eq, reverb, loudness, spatial, playback, volume, eightD)
+        ) { (eq, reverb, loudness), (spatial, eightD, vocal), playback, volume ->
+            LabSound(eq, reverb, loudness, spatial, playback, volume, eightD, vocal)
         }
         combine(dataStore.data, labSound, playerVolume) { prefs, lab, volume -> passBlockersOf(prefs, lab, volume) }
             .distinctUntilChanged()
@@ -1438,6 +1451,26 @@ class MusicService :
         val result: com.mochyy.mochymusic.playback.custom.CustomStreamResult,
     )
 
+    private val systemVolumeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == "android.media.VOLUME_CHANGED_ACTION") {
+                val stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
+                if (stream == AudioManager.STREAM_MUSIC) {
+                    updateAdaptivePlaybackVolume()
+                }
+            }
+        }
+    }
+
+    private fun updateAdaptivePlaybackVolume() {
+        val sysLevel = if (::audioManager.isInitialized) {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max > 0) audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max else 1f
+        } else 1f
+        val appLevel = if (isMuted.value) 0f else playerVolume.value
+        audioFx.playbackVolume = (sysLevel * appLevel).coerceIn(0f, 1f)
+    }
+
     private fun createExoPlayer(
         publish: Boolean = true,
         preResolved: PreResolvedStream? = null,
@@ -1448,6 +1481,7 @@ class MusicService :
         val replayGain = com.mochyy.mochymusic.eq.audio.ReplayGainTags()
         val matchGainBox = floatArrayOf(1f)
         val fxProcessors = arrayOf<androidx.media3.common.audio.AudioProcessor>(
+            DynamicVocalAudioProcessor(audioFx),
             SpatialAudioProcessor(audioFx),
             ReverbAudioProcessor(audioFx),
             LoudnessAudioProcessor(audioFx),
@@ -4934,6 +4968,7 @@ class MusicService :
         isRunning = false
 
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+        runCatching { unregisterReceiver(systemVolumeReceiver) }
         audioOutputs.release()
         audioPass.release()
         castConnectionHandler?.release()

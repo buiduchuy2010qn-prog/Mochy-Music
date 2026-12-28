@@ -16,6 +16,7 @@ data class AudioLabProfileSnapshot(
     val eightD: EightDSettings = EightDSettings(),
     val loudness: LoudnessSettings = LoudnessSettings(),
     val reverb: ReverbSettings = ReverbSettings(),
+    val vocal: VocalSettings = VocalSettings(),
 ) {
     /** True if any headphone-specific spatial / surround / 8D / AutoEq correction is active. */
     fun hasHeadphoneEffects(): Boolean =
@@ -31,10 +32,14 @@ data class AudioLabProfileSnapshot(
             !spatial.mono &&
             !spatial.surround &&
             !eightD.enabled &&
-            !loudness.enabled &&
-            !reverb.enabled
+            !loudness.isActive &&
+            !reverb.enabled &&
+            !vocal.enabled
 
-    fun normalized(): AudioLabProfileSnapshot = copy(eightD = eightD.normalized())
+    fun normalized(): AudioLabProfileSnapshot = copy(
+        eightD = eightD.normalized(),
+        vocal = vocal.normalized(),
+    )
 
     companion object {
         val Neutral = AudioLabProfileSnapshot()
