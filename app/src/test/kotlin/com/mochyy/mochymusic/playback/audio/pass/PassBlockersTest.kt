@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.playback.audio.pass
 
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import com.mochyy.mochymusic.constants.AudioNormalizationKey
 import com.mochyy.mochymusic.eq.EightDSettings
 import com.mochyy.mochymusic.eq.EqSettings
 import com.mochyy.mochymusic.eq.LoudnessSettings
@@ -30,7 +29,7 @@ class PassBlockersTest {
 
     @Test
     fun `8D Audio blocks AudioPass under AUDIO_FX`() {
-        val prefs = mutablePreferencesOf(AudioNormalizationKey to false)
+        val prefs = mutablePreferencesOf().apply { clearPassBlockers() }
         assertTrue(passBlockersOf(prefs, cleanLab(eightDEnabled = false), playerVolume = 1f).isEmpty())
 
         val blockers = passBlockersOf(prefs, cleanLab(eightDEnabled = true), playerVolume = 1f)
