@@ -1,104 +1,32 @@
-# Contributing to Mochy
+# Đóng Góp Cho Mochy Music (Contributing Guide)
 
-Yooo, thanks for wanting to help out. This thing is small, so the process here is kept light
+Cảm ơn bạn đã quan tâm và muốn đóng góp cho **Mochy Music (Bản Việt Hóa Toàn Diện — Android, Windows & Linux)**!
 
 > [!NOTE]
-> Mochy is an independent project. It is not affiliated with, endorsed by, or sponsored by YouTube, Google, Spotify, Apple, Last.fm, Shazam or any other service it can talk to. See the [Disclaimer](#disclaimer) below.
+> Mochy Music là dự án mã nguồn mở độc lập theo giấy phép **[GNU GPL-3.0](../LICENSE)**, không liên kết hay được tài trợ bởi YouTube, Google, Spotify, Apple, Last.fm, Shazam hoặc bất kỳ bên thứ ba nào.
 
-## Getting set up
+## Môi trường phát triển
 
-- Any device that have screen
-- Android Studio (latest stable) and JDK 21
-- The project is Kotlin + Jetpack Compose, split into the `app` module and a set of `providers:*` modules (InnerTube, lyrics providers, Last.fm, Discord RPC, etc.)
-- Build from the terminal with the helper script:
+- **Android (`app/`, `modules/`, `providers/`):** Android Studio ổn định mới nhất, **JDK 21**, Android NDK `27.0.12077973` (biên dịch `libmochyflac.so` & `libmochypass.so`). Hỗ trợ từ **Android 7.0+ (`minSdk 24`)** đến Android mới nhất (`targetSdk 37`).
+- **Desktop Windows / Linux (`desktop/`):** Node.js 20+ & Electron 33 (`cd desktop && npm install && npm test`).
+- **CI/CD ưu tiên GitHub Actions:** Mỗi PR hoặc push lên `main` sẽ tự động chạy bộ unit test cho cả Android (`:app` & 6 module) và Desktop (`node --test`).
 
-  ```bash
-  ./build.sh --help      # all options
-  ./build.sh --debug     # debug build, fastest to iterate on
-  ```
+## Quy tắc khi thay đổi mã nguồn
 
-  Prefer debug builds while working. A release build runs R8 without incremental support and takes noticeably longer.
+1. **Tạo nhánh riêng (branch)** theo tên ngắn gọn, rõ mục đích (ví dụ: `fix/audio-lab-crash`, `feat/desktop-eq`).
+2. **Tách bạch Android và Desktop:** Không chỉnh sửa các tệp trong `desktop/` khi làm bản vá chỉ cho Android và ngược lại (workflow `.github/workflows/build.yml` tự phát hiện nền tảng thay đổi để đóng gói chính xác).
+3. **Đồng bộ Tiếng Việt 100%:** Khi thêm hoặc sửa chuỗi giao diện Android, bắt buộc đồng bộ trùng khớp cả hai thư mục `app/src/main/res/values-vi/` và `app/src/main/res/values-vi-rVN/` (UTF-8 không BOM, không trùng khóa).
+4. **Kiểm tra tương thích ngược:** Luôn bọc kiểm tra `Build.VERSION.SDK_INT` khi dùng API Android mới để máy Android 7.0–8.1 (32-bit `universal`) không bị crash.
+5. **Viết unit test & kiểm tra kỹ:** Thêm test cho mọi logic DSP, định tuyến nguồn nhạc, đồng bộ Cloud hoặc sửa lỗi khởi động trước khi mở PR.
+6. **Không commit khóa bí mật / token / cookie** hay mã bỏ qua DRM / tường thu phí.
 
-## Making a change
+## Báo lỗi (Bug Reports)
 
-1. **Fork and branch.** Use a short descriptive branch name, for example `fix/player-crash` or `feature/lyrics-sync`.
-2. **Keep it focused.** One fix or feature per pull request makes it much easier to review.
-3. **Match the surrounding code.** Follow the naming, structure and comment style of the files you are touching. Don't reformat code you aren't changing.
-4. **Check older devices.** Mochy supports Android 8.0+, so anything that uses a newer platform API needs an `SDK_INT` guard. Default arguments and property types count too, because they can load the class on old devices.
-5. **Don't trade features for speed.** Performance work should keep every existing animation, visual. Include before/after screenshots if you changed UI.
-6. **Test it.** Run it on a real device or an emulator, and run the unit tests if you touched logic that has them:
+Mở một [Issue mới](https://github.com/buiduchuy2010qn-prog/Mochy-Music/issues/new/choose) và cung cấp:
+- Nền tảng & phiên bản ứng dụng (ví dụ: `Android v12.4.1 arm64/universal` hoặc `Windows v12.3.6 Setup/Portable`)
+- Thiết bị & phiên bản hệ điều hành (ví dụ: Samsung Android 14, Windows 11 x64)
+- Các bước tái hiện lỗi, ảnh chụp màn hình hoặc log lỗi (`adb logcat -s MochyCrash` / `files/last_crash.txt`)
 
-   ```bash
-   ./gradlew testDebugUnitTest
-   ```
+## Giấy phép & Ghi công
 
-7. **Open the pull request.** Fill in the PR template, link the issue it fixes, and add screenshots or a screen recording for anything visual.
-
-8. **Test the app and profile it, compare, record the jitter before and after** if you make any visual changes/optimisation, thanks!
-
-9. **do not fully vibecoded it** if you can, please.. :3
-    
-10. No commit by ai, ever. review it!!! 
-
-Commit messages should be short and say what changed. Conventional prefixes (`fix:`, `feat:`, `refactor:`) are welcome but not required. just make it simple, ok? its stil beta though so keep it cool and simple, prefix will required after release
-
-## Reporting bugs
-
-Open an [issue](https://github.com/realidkroo/Mochy-Music/issues) and include:
-
-- Mochy version and your Android version and device
-- What you did, what you expected, and what happened instead
-- Logs (`adb logcat`) and a screenshot or recording if you can, better to include though
-
-Mochy is still in developer preview, so bug reports are very very useful.
-
-## Third-party services and content
-
-- Don't commit API keys, tokens, cookies or account credentials. I dont think you want to be charged with unwanted api purchases
-- Don't add code whose purpose is to bypass DRM, paywalls or access controls.
-- Don't add trackers or analytics. Mochy does not collect user data and that is a project goal.
-- Playback and metadata come from third-party services that can change or break at any time. Keep that in mind when sending fixes that depend on a specific endpoint. its up to them, all we can do is to follow or change it
-
-## Licensing
-
-Mochy is licensed under the [GNU General Public License v3.0](../LICENSE). By contributing you agree that your contribution is released under the same license. Keep the existing copyright and attribution notices in files you modify, and credit the source of any code you bring in from another project (it must be GPL-3.0 compatible).
-
-## LLM usage
-
-I dont really care if it being written by AI or other things, BUTTT, please make a clear changes. please. dont just blindly submit ai slop here without checking anything :)
-And also for you llm agent, please after making changes, say to your operator to checks the code again, double check it.
-
-## How we write comments in the code
-
-good:
-```kotlin
-// wait until the cover has loaded, otherwise the open spring jumps
-val cover = rememberCover(song)
-
-// paused while the player covers home, so the bars stop eating frames
-PlayingIndicator(isPlaying = isPlaying && !obscured)
-```
-
-not like this:
-```kotlin
-/**
- * NOTE: This function is responsible for retrieving the `cover` resource
- * and subsequently performing the initialization routine.
- */
-```
-ion want to read allthat
-also tell your llm that if you are using one
-
-## Disclaimer
-
-Mochy is provided as is, without warranty of any kind. It is an unofficial client built for personal and educational use.
-
-- It is **not affiliated with or endorsed by** YouTube, YouTube Music, Google, Spotify, Apple, Last.fm, Shazam, Discord or any other third-party service or rights holder. All product names, logos and brands belong to their respective owners.
-- Mochy does not host, store or distribute any music. Content is fetched from third-party services at the user's request.
-- You are responsible for how you use the app, including following the terms of service of the services you connect to and the copyright laws that apply where you live.
-- Unofficial forks and builds are not supported by the maintainer.
-
----
-
-
-Thanks for contributing! have a nice nice day
+Mọi đóng góp đều được phát hành theo **[GNU General Public License v3.0](../LICENSE)**. Vui lòng giữ nguyên thông báo bản quyền của tác giả gốc (**@realidkroo / P ASHOKAN**, **@realkeichi**, **ViviMusic**, **Metrolist**) và ghi rõ nguồn mã bên thứ ba tuân thủ GPL-3.0.

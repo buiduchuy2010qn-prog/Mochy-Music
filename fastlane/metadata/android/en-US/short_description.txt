@@ -1,1 +1,1 @@
-A Material 3 YouTube Music client for Android
+Ad-free open-source music player with Studio Audio Lab DSP, Lossless FLAC & OTA

@@ -400,7 +400,7 @@ jobs:
             echo "---"
             echo "#### 📜 Bản quyền & Tác giả (GPL-3.0)"
             echo "- **Người chỉnh sửa, Việt hóa & Phát triển OTA:** **Đức Huy ([@buiduchuy2010qn-prog](https://github.com/buiduchuy2010qn-prog/Mochy-Music))**"
-            echo "- **Tác giả gốc (Original Authors):** [@realidkroo (mochyDH P ASHOKAN)](https://github.com/realidkroo), [@realkeichi (key)](https://github.com/realkeichi)"
+            echo "- **Tác giả gốc (Original Authors):** [@realidkroo (P ASHOKAN)](https://github.com/realidkroo), [@realkeichi (key)](https://github.com/realkeichi)"
             echo "- **Dự án nền tảng (Upstream):** ViviMusic (@vivizzz007) & Metrolist (@mostafaalagamy)"
             echo "- **Giấy phép:** [GNU General Public License v3.0 (GPL-3.0)](https://github.com/buiduchuy2010qn-prog/Mochy-Music/blob/main/LICENSE)"
           } > release_notes.md

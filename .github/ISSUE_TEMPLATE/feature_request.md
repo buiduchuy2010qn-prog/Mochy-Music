@@ -1,30 +1,23 @@
 ---
-name: Feature request
-about: I have a great idea bro
-title: Feature
+name: Đề xuất tính năng (Feature request)
+about: Góp ý tính năng mới hoặc cải tiến cho Android / Windows / Linux
+title: "[Feature] "
 labels: enhancement
 assignees: ''
 type: Feature
 
 ---
 
-( delete all (---) and the part you dont want to use )
+### Nền tảng áp dụng
+- [ ] Android (`.apk`)
+- [ ] Windows / Linux Desktop
+- [ ] Cả hai nền tảng / Mochy Cloud
 
-**it will be cool if you add this feature**
-(what feature, or)
+### Tính năng đề xuất
+Mô tả rõ tính năng hoặc cải tiến bạn mong muốn.
 
-**yo i have a problem with this and I want a feature related to this**
-(A clear and concise description of what the problem is. Ex. I'm always frustrated when [...])
+### Vấn đề cần giải quyết
+Tính năng này giúp ích gì cho trải nghiệm nghe nhạc hàng ngày của bạn?
 
-**and that's why I propose this**
-(A clear and concise description of what you want to happen.)
-
-**or maybe the app should do this**
-(A clear and concise description of any alternative solutions or features you've considered.)
-
-**and btw**
-(Add any other context or screenshots about the feature request here.)
-
-tick this/mark this with x pls
-[ ] I will not mad when the feature will be not added shortly/forever.
-[ ] Im not writing this using LLM. if im using LLM I will not crying for the post to be closed with no respond
+### Ghi chú bổ sung / Ảnh minh họa (nếu có)
+Thêm ảnh minh họa hoặc ý tưởng thiết kế (nếu có).

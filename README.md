@@ -4,7 +4,7 @@
 
 # Mochy Music — Bản Việt Hóa Toàn Diện (Android • Windows • Linux)
 
-**Ứng dụng nghe nhạc mã nguồn mở hiện đại, không quảng cáo dành cho Android (`.apk`), Windows (`.exe`) và Linux (`.AppImage` / `.deb`) — được chỉnh sửa, Việt hóa toàn diện 100% và tích hợp cập nhật tự động (OTA) bởi [Đức Huy (@buiduchuy2010qn-prog)](https://github.com/buiduchuy2010qn-prog).**
+**Ứng dụng nghe nhạc mã nguồn mở hiện đại, không quảng cáo dành cho Android (`.apk`), Windows (`.exe`) và Linux (`.AppImage` / `.deb`) — tích hợp Studio Audio Lab DSP, Lossless FLAC `libFLAC 1.5.0`, USB DAC Audio Pass, hệ sinh thái Module mở rộng, Mochy Cloud và cập nhật tự động (OTA) bởi [Đức Huy (@buiduchuy2010qn-prog)](https://github.com/buiduchuy2010qn-prog).**
 
 <p align="center">
   <a href="https://github.com/buiduchuy2010qn-prog/Mochy-Music/releases/latest"><img src="https://img.shields.io/github/v/release/buiduchuy2010qn-prog/Mochy-Music?style=for-the-badge&label=PHI%C3%8AN%20B%E1%BA%A2N%20M%E1%BB%9AI%20NH%E1%BA%A4T&color=2ee59d" alt="Latest Release"></a>
@@ -17,51 +17,118 @@
 
 ---
 
-## 🌟 Điểm nổi bật của Bản Chỉnh Sửa & Việt Hóa (`@buiduchuy2010qn-prog`)
+## 📊 Trạng Thái Hiện Tại Của Kho Mã Nguồn (Cập nhật: 28/12/2026)
 
-- 🩹 **Sửa khẩn cấp lỗi crash ngay khi mở app trên Android (v12.4.1):** Khắc phục triệt để lỗi `UninitializedPropertyAccessException` (`lateinit var playerVolume`) do `MusicService.onCreate()` gọi `updateAdaptivePlaybackVolume()` và đăng ký `systemVolumeReceiver` trước khi khởi tạo `playerVolume`, đồng thời bọc kiểm tra `isInitialized` an toàn và thêm bài test hồi quy chống tái phát.
-- 🎚️ **Nâng cấp Bộ Xử Lý Âm Thanh Studio Audio Lab DSP trên Android (v12.4.0):** Nâng cấp toàn bộ tầng DSP xử lý nhạc bằng thuật toán chuẩn phòng thu (thuần toán học tối ưu, không độ trễ giật cục): **4× True-Peak Limiter** (`TruePeakDetector` chuẩn ITU-R BS.1770-4 chặn méo đỉnh liên mẫu inter-sample peak trên cả EQ & Loudness), **Soft-Bypass đường cong cosine** (`SoftBypassRamp`) bật/tắt mọi hiệu ứng êm mượt không tiếng "tạch", nâng cấp **Reverb sang mạng trễ phản hồi 8 kênh FDN-8 Hadamard** (8 đường trễ nguyên tố cùng nhau, khuếch tán stereo đầu vào, suy hao RT60 theo từng kênh, chống vang kim loại), bổ sung **Nâng giọng hát động (Dynamic Vocal Enhancer)** xử lý kênh giữa Mid theo biên độ kèm **bộ giảm âm gió De-Esser 7.2 kHz**, và **Bù âm lượng thích ứng ISO 226 (Adaptive Loudness)** tự động cân bằng trầm/bổng theo âm lượng thực của máy.
-- 🎧 **Nâng cấp toàn diện Lossless FLAC & USB DAC trên Android (v12.3.7):** Nâng cấp module **Monochrome lên v3.0 (Conductor v2 API `conductor.monochrome.st`)** khắc phục triệt để lỗi `HTTP 401 SESSION_REQUIRED`, bổ sung thẻ xác minh phiên trực quan ngay trong app (`WebCheckCardHost`), giữ tương thích máy chủ HiFi/Streamer/Relay tự thêm, cải thiện `TrackMatcher` nhận diện chuẩn nhạc Việt / Official MV và sửa `SmartProviderRouter` tôn trọng ưu tiên Lossless Wi-Fi cho cả nhạc Việt; nhúng **bộ giải mã `libFLAC 1.5.0` C++/NDK gốc (`libmochyflac.so`)** giải mã chuẩn 16-bit & 24-bit integer PCM tránh bị Android MediaCodec cắt bit; sửa lỗi `PassBlockers` bỏ sót **8D Audio**; nâng cấp **USB DAC Audio Pass** với chọn tần số mẫu thông minh (`RateChoice` + `SincResampler`) và điều chỉnh âm lượng có TPDF dither trong chế độ Bit-Perfect Android 14+; tích hợp chuyển chất lượng liền mạch **`Opus → FLAC`** (`QualityUpgradeDirector`) tự căn nhịp/âm lượng và crossfade mượt trong `600ms`.
-- ✨ **Sửa triệt để lỗi cắt lề trái chữ & quầng sáng lời bài hát trên Desktop (v12.3.6):** Chuyển tâm phóng `.lyric-line` về `left center` kèm giới hạn chiều rộng an toàn `max-width` và mở rộng hành lang đệm trái/trên/phải ngay bên trong scrollport (`.lyrics-scroll-box`, `.side-panel-scroll`) mà vẫn giữ khít toạ độ căn lề chữ, loại bỏ hoàn toàn hiện tượng mất nét chữ đầu dòng hay vệt cắt dọc vào quầng sáng trắng khi câu đang hát phóng nhẹ `1.02x`.
-- 🚀 **Thoát app dứt điểm, chạy nền thông minh & mượt hóa GPU/CPU toàn diện (v12.3.5):** Khắc phục triệt để lỗi không tắt được app khi chạy nền (`will-prevent-unload` ngăn `music.youtube.com` giữ chân `audioWindow`, dọn sạch mọi cửa sổ phụ/tray qua `quitApplicationCleanly()`); chỉ thu xuống khay hệ thống khi **đang thực sự phát nhạc** (nếu đã dừng nhạc hoặc giữ `Shift + Đóng (✕)` / `Ctrl+Shift+Q` / chọn *"Thoát hẳn"* ở Cài đặt, khay hệ thống & JumpList Taskbar sẽ thoát hẳn ngay); bỏ cờ ép render nền Chromium gây lag, hạ tốc độ vẽ khung hình cửa sổ audio ẩn xuống `4fps` & bỏ `backdrop-filter`/`blur(1px)` xếp tầng trên hàng trăm dòng lời bài hát; cache hoàn toàn DOM Karaoke + đóng băng hoạt ảnh (`body.app-hidden`) khi thu gọn xuống khay.
-- 🎤 **Sửa dứt điểm lỗi sai lời bài hát, tích hợp YouLyPlus Karaoke & Tự căn khớp MV (v12.3.4):** Kiểm duyệt nghiêm ngặt theo thời lượng bài hát (`±10s` như bản Android) cùng đối chiếu tên bài + nghệ sĩ để loại bỏ hoàn toàn bản ghi gán nhầm từ cộng đồng (`SimpMusic` / `LRCLIB`); bổ sung nguồn **YouLyPlus Karaoke từng chữ** (hiển thị sáng mượt theo từng âm tiết trên Windows); ưu tiên tìm bản thu chuẩn từ **YouTube Music (`WEB_REMIX`)**; tự động nhận diện nghệ danh kép như `(S)TRONG Trọng Hiếu`; tự động căn khớp đoạn diễn xuất mở đầu Official MV bằng **SponsorBlock `music_offtopic` + Phụ đề YouTube**; bấm trực tiếp huy hiệu nguồn lời để chuyển nhanh giữa `YouLyPlus`, `LRCLIB`, `SimpMusic`, `YouTube CC`; đồng thời sửa lỗi cắt ~8px mép trên khi phóng to toàn màn hình (`Maximize`) trên Windows 10/11 và tắt nhấp nháy chấm dạo đầu khi câu hát đầu tiên đã chạy.
-- 🪟 **Nâng cấp toàn diện bản Máy tính Windows 10/11 chuẩn Desktop (v12.3.3):** Giữ nguyên 100% tone Đen Thuần & Kính Mờ đặc trưng của Mochy Music, nay mang kiến trúc 3 vùng chuẩn ứng dụng Windows hiện đại (Thanh tiêu đề Windows 11 mượt với nút thu nhỏ/phóng to/đóng chuẩn xác, thanh tìm kiếm nhanh `Ctrl+K`, lịch sử `Quay lại / Tiến tới`, Thanh bên thu gọn, Bảng Lời bài hát & Hàng đợi gắn cạnh phải, Thanh phát nhạc cố định đáy kèm nút âm lượng cuộn chuột), khôi phục kích thước cửa sổ an toàn đa màn hình, khóa đơn phiên (`Single Instance`), JumpList Taskbar, khay hệ thống thông minh kèm trạng thái bài hát, tích hợp điều khiển Media chuẩn Windows SMTC, Equalizer 5 băng tần + Bass Boost cho cả nhạc Offline (`.flac`, `.mp3`, `.wav`, `.m4a`), menu chuột phải bài hát (*Phát tiếp theo, Thêm vào hàng đợi, Thêm vào danh sách phát*), kéo-thả tệp nhạc trực tiếp, nhập/xuất playlist mã `mochypl1:` & tệp `.mochypl` đồng bộ hai chiều với Android, cùng đầy đủ phím tắt bàn phím (`Space`, `Ctrl+K`, `Ctrl+L`, `Ctrl+Q`, `Ctrl+B`, `F11`, `M`, `Esc`).
-- ⚡ **Kiểm tra sâu toàn app, vá rò rỉ tài nguyên & tối ưu pin/RAM (v12.3.2):** Gộp hơn 15 HTTP client vào `AppProxy.sharedClient` dùng chung thread pool/connection pool; vá vòng lặp proxy 407 & đóng kín mọi socket HTTP/URL stream (`NewPipe`, `YTPlayerUtils`, `PoTokenWebView`, `mochyupdater`); dọn rò rỉ bộ nhớ & coroutine tại `MusicService.onDestroy()` (ngăn khởi tạo luồng `Crossmix` khi dừng service, xóa sạch player map khi crossfade/crossmix, hủy `MediaLibrarySessionCallback` & `Scope` theo `SupervisorJob`); ngắt polling `progressState`, cảm biến nghiêng 50Hz và animation frame loop karaoke/nền `Apple Music`/`Kawarp` khi tạm dừng hoặc bị che khuất kèm cache RadialGradient qua `drawWithCache`; sửa thiếu `@Transaction` Room DAO, chặn `runBlocking` ở `incrementPlayCount`, bọc `EntitySyncScope` an toàn và giới hạn kích thước mọi cache trong RAM.
-- ✨ **Tinh chỉnh toàn diện, AI Gemini & Việt hóa 100% (v12.3.1):** Sửa lỗi pill mờ ở Re'cap (`MonthPage` & `PersonaPage`), chống tràn chữ và thống nhất phản hồi xúc giác `pressBounce` / `RemoteFocus`; tự động chuẩn hóa endpoint Gemini OpenAI-compatible (`/chat/completions`) mặc định `gemini-3.5-flash-lite` cho Dịch lời bài hát kèm hỗ trợ stream chế độ `Romanized`, sửa prompt `system` cho Mistral và ánh xạ DeepL Tiếng Việt; hoàn thiện nốt Tiếng Việt tại trang Nghệ sĩ, Cast, About, Nhập nhạc & Khôi phục sao lưu cùng chuẩn hóa thương hiệu Mochy Music và tăng độ ổn định kết nối mạng.
-- 🌐 **Việt hóa 100% toàn diện:** Toàn bộ giao diện, trình phát nhạc, lời bài hát Karaoke, AudioLab (Equalizer / AutoEq / Audio Pass), Module mở rộng, Kết nối thiết bị, cài đặt và thông báo đều được dịch sang Tiếng Việt tự nhiên (`values-vi` & `values-vi-rVN` đồng bộ 100%).
-- 🎬 **Xuất Video Re'cap 60fps, Ảnh Từng Phần & Bộ 4 Nâng cấp Re'cap Chuẩn Hãng (v12.3.0):** Giữ nguyên 100% hoạt ảnh Re'cap gốc của Mochy (chữ khổng lồ xoay 90°, số lăn odometer, thanh tiến độ ánh sáng, vòng quay Nghệ sĩ #1, lưới bìa nghiêng Bài hát #1, hóa đơn cuộn mượt tới hết dòng và thẻ hồ sơ ID Card kèm nền chuyển sắc MeshGradient), nay bổ sung thêm **8 Danh hiệu "Hệ người nghe" Tiếng Việt** (*Cú Đêm Suy Ngẫm, Hệ Lụy Một Bài, Fan Cứng Chung Thủy...*), **Chuỗi ngày nghe liên tiếp (Streak) & Ngày bùng nổ nhất**, **So sánh biến động với kỳ trước**, **Lưu Top 25 Re'cap thành Playlist & chép mã `mochypl1:` chỉ với 1 chạm**, cùng tính năng xuất **Video MP4 1080p @ 60fps kèm nhạc nền** và **Ảnh PNG từng phần (kèm Hóa đơn đầy đủ không bị cắt)**.
-- 🧩 **Hệ sinh thái Module nguồn nhạc, Audio Lab 8D & Tiện ích Widget (v12.0.0):** Giữ nguyên 100% nền tảng Mochy Music 8.4.2 gốc và bộ ổn định DAC/USB Audio PrecisionSink, PeakLimiter PCM, Spatial LFE 120Hz, CrossMix + Joint Limiter, đồng thời bổ sung **Âm thanh vòm 8D (8D Audio)**, **Tùy chỉnh Thu phóng ảnh bìa (Cover Zoom)**, **Chọn chất lượng Canvas Apple Music & Video YouTube**, **Widget Màn hình chính 2x2 / 4x1 / 4x2 kèm lời bài hát chuyển cảnh**, **Discord RPC hỗ trợ Spotify Canvas & Bìa động Apple Music (GIF)**, khôi phục bài đã thích (**YouTube Likes Memory**), đồng bộ Cloud + sao lưu ngoại tuyến cho cài đặt 8D / Cover Zoom / Canvas, cùng các module **Zing MP3**, **SoundCloud**, **Monochrome (Hi-Res Lossless FLAC)**, **JioSaavn**, **Apple Music**, **Wikipedia Tiếng Việt** và **Look Modules** (*Kính Lỏng Trong Suốt, Đen Tuyệt Đối OLED, iPod Cổ Điển, Đĩa Than Phòng Thu*).
-- ☁️ **Mochy Cloud (Liên kết hai chiều Google ↔ `@username` trên cùng 1 tài khoản, Bảo mật Edge + RLS chống spam), Cloud Handoff & Trung tâm Tạo/Nhập Playlist (`+`):** Hỗ trợ **Tiếp tục với Google** (OAuth PKCE an toàn qua Chrome trên máy), đăng nhập `@username` qua Edge Function không lộ Gmail, khóa RLS/giới hạn DB chống spam, liên kết trực tiếp Google vào tài khoản `@username` hiện có hoặc đặt mật khẩu & đổi `@username` trực tiếp để sang máy khác vẫn vào đúng 1 tài khoản duy nhất, đồng bộ hai chiều bền vững Yêu thích, Playlist cá nhân, Lịch sử nghe, Thẻ ID/Avatar; chuyển tiếp bài đang phát tức thời giữa các thiết bị (**Cloud Handoff**) và nút **`+`** trực tiếp tại Thư viện để tạo mới hoặc nhập nhanh mã **`mochypl1:`** / tệp **`.mochypl`**.
-- 🔐 **Chọn & Đổi nhanh tài khoản Google trên máy cho YouTube Music (Smart Gmail Picker & Account Switcher):** Tự điền sẵn Gmail đã liên kết từ Mochy Cloud, tích hợp nút **Chọn Gmail trên máy**, **Dùng Gmail khác** (tự xóa cookie WebView tránh dính phiên cũ), nút **Đổi tài khoản** ngay ở màn `Nhập gì`, hỗ trợ Autofill và lưu cookie bền vững.
-- 🎤 **Lời bài hát Karaoke, Nhận diện nhạc & Wikipedia Tiếng Việt:** Hỗ trợ lời bài hát đồng bộ từng từ/dòng, tiện ích lời nổi, tra cứu tiểu sử ca sĩ/bài hát qua **Wikipedia Tiếng Việt**, nhận diện nhạc xung quanh và nhập nhạc nhanh từ link **TikTok / SoundCloud**.
-- 📱 **Hỗ trợ cả ARM64 & Universal (32-bit/64-bit, Android 7.0+):** Phát hành song song bản `arm64` cho máy đời mới và bản `universal` cho máy 32-bit `armeabi-v7a` (Galaxy J6 / J7 Android 8.1), kèm công tắc **Tối ưu cho máy yếu** ngay trong **Cài đặt › Tùy chỉnh › Làm mờ** (tự động bật lần đầu trên Android ≤ 8.1 / RAM ≤ 3 GB; tắt đi tự khôi phục cấu hình cũ).
-- 🔄 **Pop-up Cập nhật tự động (OTA) đồng bộ khi mở ứng dụng:** Khi có phiên bản mới trên GitHub Releases, cả bản **Android** và bản **Windows / Linux** đều tự động hiện bảng thông báo nổi (kèm pop-up **Có gì mới**) để bạn xem nội dung cập nhật và nhấn **"Cập nhật ngay"** cài đè trực tiếp không mất dữ liệu.
-- 📤 **Chia sẻ bài hát & Đăng lên Locket nhanh trong menu 3 chấm (`⋮`):** Đưa nút **Chia sẻ bài hát** và **Đăng lên Locket** ra ngay menu 3 chấm (`⋮`) của trình phát nhạc và danh sách bài hát.
-- 💻 **Hỗ trợ đa nền tảng trong cùng 1 kho mã nguồn:** Tự động đóng gói đầy đủ bộ cài kèm số phiên bản rõ ràng cho **Android (`.apk`)**, **Windows (`.exe` Setup & Portable)** và **Linux (`.AppImage` & `.deb`)**.
+| Hạng mục / Nền tảng | Phiên bản mới nhất | Trạng thái | Chi tiết kỹ thuật & Đóng gói |
+| :--- | :--- | :--- | :--- |
+| 📱 **Android (`app/`)** | **`v12.4.1 (build#1312)`** | 🟢 Ổn định | Android 7.0+ (`minSdk 24`, `targetSdk 37`), Jetpack Compose + Media3, NDK `libmochyflac.so` (`libFLAC 1.5.0`) & `libmochypass.so`, hai bản `arm64` & `universal` (32/64-bit), hỗ trợ cài đè OTA |
+| 🪟 **Windows (`desktop/`)** | **`v12.3.6 (build#1306)`** | 🟢 Ổn định | Electron 33 (x64), giao diện 3 vùng chuẩn Windows 10/11, SMTC Media Controls, khay hệ thống thông minh, YouLyPlus Karaoke, bản `Setup.exe` (OTA) & `Portable.exe` |
+| 🐧 **Linux (`desktop/`)** | **`v12.3.6 (build#1306)`** | 🟢 Ổn định | Electron 33 (x64), đóng gói đồng bộ `.AppImage` (mọi bản phân phối) & `.deb` (Ubuntu / Debian / Linux Mint) |
+| 🧩 **Hệ sinh thái Module (`modules/`)** | **5 Nguồn + 4 Giao diện** | 🟢 Hoạt động | Monochrome v3.0 (Conductor v2 Lossless FLAC), Zing MP3, SoundCloud, JioSaavn, Apple Music + 4 Look Modules trong `modules/catalog.json` |
+| ☁️ **Mochy Cloud (`supabase/`)** | **Edge + RLS Hardened** | 🟢 Hoạt động | Liên kết hai chiều Google OAuth PKCE ↔ `@username` qua Edge Function `mochy-username-login`, đồng bộ Yêu thích / Playlist / Lịch sử / Audio Profile & Cloud Handoff |
+| 🌐 **Việt hóa (`values-vi*`)** | **100% Toàn diện** | 🟢 Đồng bộ | 35 tệp ngôn ngữ XML đồng bộ tuyệt đối giữa `values-vi/` & `values-vi-rVN/` (Android) cùng 100% giao diện & thông báo trên Windows/Linux |
+| ⚙️ **CI/CD & Phát hành OTA (`.github/workflows/`)** | **Tự động hoàn toàn** | 🟢 Xanh | Chạy toàn bộ unit test module + `:app` (`AudioLabDspTest`, `MonochromeModuleTest`, `PassBlockersTest`, `QualityAutoUpgradeTest`, `FlacHeaderTest`...), build ABI splits & ký keystore OTA bền vững |
 
 ---
 
-## 📥 Tải về & Hướng dẫn cài đặt (Kèm số phiên bản trong tên tệp)
+## 🗂️ Cấu Trúc Kho Mã Nguồn (`Mochy-Music`)
 
-👉 Mở trang **[Bản phát hành mới nhất (Releases)](https://github.com/buiduchuy2010qn-prog/Mochy-Music/releases/latest)** và chọn tệp tương ứng với thiết bị của bạn:
+| Thư mục / Tệp | Vai trò trong dự án |
+| :--- | :--- |
+| `app/` | Ứng dụng Android (Kotlin, Jetpack Compose, Media3/ExoPlayer, Room, Hilt, C++/NDK `libmochyflac.so` & `libmochypass.so`, Audio Lab Studio DSP, Re'cap 60fps, Widget) |
+| `desktop/` | Ứng dụng Máy tính Windows & Linux (Electron 33, giao diện Đen Thuần & Kính Mờ 3 vùng, Karaoke YouLyPlus, Equalizer 5 băng tần + nhạc Offline, chia sẻ `mochypl1:` / `.mochypl`) |
+| `modules/` | API module (`api`, `bridge`), 5 module nguồn nhạc (`monochrome`, `zingmp3`, `soundcloud`, `jiosaavn`, `applemusic`), 4 Look Modules (`modules/looks/`) và danh mục cài nhanh (`catalog.json`) |
+| `providers/` | 16 bộ cung cấp nội dung & lời bài hát: `innertube`, `youlyplus`, `lrclib`, `simpmusic`, `betterlyrics`, `directlyrics`, `paxsenixlyrics`, `musixmatch`, `genius`, `kugou`, `lastfm`, `shazamkit`, `wikipedia`, `canvas`, `applecanvas`, `artistvideo` |
+| `supabase/` | Edge Function `mochy-username-login` hỗ trợ đăng nhập `@username` an toàn không lộ Gmail (kèm các tệp SQL bảo mật RLS trong `docs/supabase_mochy_cloud_*.sql`) |
+| `docs/` | Trang giới thiệu & Wiki tài liệu Mochy Music (`docs/index.html`, `docs/wiki/`) |
+| `fastlane/` | Mô tả ứng dụng & ảnh chụp màn hình metadata cho Android (`en-US`, `vi`) |
+| `.github/` | Quy trình CI/CD build đa nền tảng & phát hành OTA (`workflows/build.yml`, `build_pr.yml`), mẫu báo lỗi & hướng dẫn đóng góp |
 
-| Thiết bị / Hệ điều hành | Tên tệp tải về (kèm số phiên bản) | Ghi chú |
+---
+
+## ✨ Tính Năng Nổi Bật Theo Từng Phân Hệ
+
+### 🎧 Studio Audio Lab DSP, Lossless FLAC & USB DAC (Android `v12.4.1`)
+- **Bộ xử lý DSP chuẩn phòng thu (thuần toán học, không giật cục):**
+  - **4× True-Peak Limiter (`TruePeakDetector`):** Nội suy đa pha 4× cửa sổ Kaiser chuẩn ITU-R BS.1770-4 chặn méo đỉnh liên mẫu (inter-sample peak) trên cả Equalizer (`-0.3 dBTP`) và Loudness (`-0.5 dBTP`).
+  - **Soft-Bypass đường cong cosine (`SoftBypassRamp`):** Bật/tắt EQ, Reverb, Dynamic Vocal, Loudness và Adaptive Loudness êm mượt, không phát ra tiếng "tạch" giữa bài.
+  - **Vang phòng thu 8 kênh Hadamard FDN-8 (`ReverbAudioProcessor`):** 2 tầng khuếch tán đầu vào stereo, 8 đường trễ nguyên tố cùng nhau, ma trận trộn trực giao 8×8, suy hao RT60 từng kênh và khử DC, ổn định tới `192 kHz`.
+  - **Nâng giọng hát động & De-Esser 7.2 kHz (`DynamicVocalAudioProcessor`):** Xử lý kênh giữa Mid giúp giọng ca sĩ rõ nét mà không làm chói nhạc cụ hai bên, kèm 3 preset (*Tự nhiên, Ballad, Sắc nét*).
+  - **Bù âm lượng thích ứng ISO 226 (`Adaptive Loudness`):** Tự động cân bằng dải trầm (`85 Hz`) & dải thoáng (`9.5 kHz`) theo âm lượng thực của máy khi nghe nhỏ ban đêm.
+  - **Đầy đủ công cụ Audio Lab:** Parametric EQ + AutoEq, Âm thanh vòm 8D, Spatial Crossfeed / Virtual Speakers / Surround LFE 120Hz, ReplayGain, CrossMix + Joint Limiter, lưu cấu hình tự động theo từng thiết bị phát (`DeviceAudioProfiles`).
+- **Lossless FLAC nguyên bản & USB DAC Audio Pass:**
+  - Nhúng bộ giải mã **`libFLAC 1.5.0` C++/NDK (`libmochyflac.so`)** giải mã trực tiếp PCM số nguyên 16-bit & 24-bit (không bị Android MediaCodec cắt bit), hỗ trợ căn trang 16 KB Android 15+.
+  - **Monochrome v3.0 (Conductor v2 API `conductor.monochrome.st`)** kèm thẻ xác minh phiên trực quan ngay trong app (`WebCheckCardHost`), giữ tương thích máy chủ tự thêm (`HiFi`, `Streamer`, `Relay`).
+  - **USB DAC Audio Pass (`libmochypass.so`):** Chọn tần số mẫu thông minh (`RateChoice` + `SincResampler`), điều chỉnh âm lượng có TPDF dither trong chế độ Bit-Perfect Android 14+.
+  - **Tự nâng cấp mượt `Opus → FLAC` (`QualityUpgradeDirector`):** Tự tìm bản FLAC khi nghe trên Wi-Fi, căn nhịp khởi âm & độ lớn qua `AudioSpectrum` rồi crossfade mượt `600ms`.
+
+### 🧩 Hệ Sinh Thái Module, Lời Bài Hát & Cá Nhân Hóa
+- **5 nguồn nhạc tích hợp & Định tuyến thông minh (`SmartProviderRouter`):** YouTube Music, Monochrome (FLAC), Zing MP3, SoundCloud, JioSaavn, Apple Music — tự ưu tiên nhạc Việt trên 4G/5G và tôn trọng thứ tự Lossless khi dùng Wi-Fi.
+- **4 Giao diện Look Modules cài nhanh (`modules/catalog.json`):** *Kính Lỏng Trong Suốt*, *Đen Tuyệt Đối OLED*, *Máy Nghe Nhạc iPod Cổ Điển*, *Đĩa Than Phòng Thu*.
+- **Lời bài hát Karaoke & AI Dịch lời:** Hỗ trợ đồng bộ từng chữ/dòng (`YouLyPlus`, `LRCLIB`, `SimpMusic`, `BetterLyrics`, `KuGou`, `Musixmatch`...), lời bài hát nổi, dịch lời AI qua Gemini (`gemini-3.5-flash-lite`) / Mistral / DeepL kèm chế độ phiên âm `Romanized`.
+- **Re'cap 60fps & Chia sẻ:** 8 danh hiệu "Hệ người nghe" Tiếng Việt, chuỗi ngày nghe liên tiếp (Streak), xuất **Video MP4 1080p @ 60fps** có nhạc nền, xuất **Ảnh PNG Hóa đơn từng phần**, chia sẻ bài hát & đăng Locket nhanh từ menu `⋮`, Widget màn hình chính (`2x2 / 4x1 / 4x2`) & Discord RPC hỗ trợ Canvas/GIF.
+
+### 🪟 Ứng Dụng Máy Tính Windows 10/11 & Linux (`v12.3.6`)
+- **Giao diện 3 vùng chuẩn Windows 10/11:** Giữ nguyên tone Đen Thuần & Kính Mờ của Mochy Music, hỗ trợ tìm kiếm nhanh `Ctrl+K`, thanh bên thu gọn, bảng Lời bài hát & Hàng đợi gắn cạnh phải, điều khiển Media Windows SMTC, JumpList Taskbar & phím tắt đầy đủ.
+- **Lời bài hát Karaoke YouLyPlus & Căn khớp MV:** Kiểm duyệt nghiêm ngặt theo thời lượng (`±10s`), hỗ trợ Karaoke sáng từng chữ, tự bỏ qua đoạn diễn xuất mở đầu Official MV bằng SponsorBlock `music_offtopic` + Phụ đề YouTube, chống cắt lề trái chữ/quầng sáng.
+- **Nhẹ, mượt & Thoát hẳn dứt điểm:** Chỉ thu xuống khay hệ thống khi đang phát nhạc (dừng nhạc hoặc giữ `Shift + ✕` / `Ctrl+Shift+Q` sẽ thoát hẳn ngay), hạ tải GPU/CPU nền, hỗ trợ Equalizer 5 băng tần cho nhạc Offline (`.flac`, `.mp3`, `.wav`, `.m4a`) và đồng bộ playlist mã `mochypl1:` / tệp `.mochypl` hai chiều với Android.
+
+### ☁️ Mochy Cloud, Tối Ưu Máy Yếu & Cập Nhật Tự Động (OTA)
+- **Mochy Cloud:** Đăng nhập Google OAuth PKCE hoặc `@username` (liên kết hai chiều trên cùng một tài khoản, bảo mật Edge Function + RLS), đồng bộ Yêu thích / Playlist / Lịch sử / Thẻ ID và chuyển tiếp bài đang phát tức thời (**Cloud Handoff**).
+- **Hỗ trợ máy cấu hình thấp (Android 7.0+ / 32-bit):** Bản `universal` chạy tốt trên máy 32-bit `armeabi-v7a` (Galaxy J6/J7 Android 8.1) kèm công tắc **Tối ưu cho máy yếu** trong *Cài đặt › Tùy chỉnh › Làm mờ*.
+- **Cập nhật OTA đồng bộ:** Cả Android và Windows đều tự kiểm tra bản mới trên GitHub Releases, hiển thị pop-up *Có gì mới* và cài đè trực tiếp không mất dữ liệu.
+
+---
+
+## 🕒 Nhật Ký Phiên Bản Gần Đây
+
+- **`v12.4.1 (build#1312)` — 28/12/2026 (Android):** Vá khẩn cấp lỗi crash ngay lúc mở app trên `v12.4.0` (`UninitializedPropertyAccessException` với `lateinit var playerVolume` trong `MusicService.onCreate()`), bọc kiểm tra `isInitialized` an toàn, tối ưu `qualityUpgraderLazy` và bổ sung bài test hồi quy.
+- **`v12.4.0 (build#1311)` — 28/12/2026 (Android):** Nâng cấp toàn bộ Audio Lab lên chuẩn Studio DSP (`4× True-Peak Limiter`, `Soft-Bypass` cosine, `FDN-8 Hadamard Reverb`, `Dynamic Vocal Enhancer + De-Esser 7.2 kHz`, `ISO 226 Adaptive Loudness`). *(Lưu ý: dùng bản `v12.4.1` đã sửa lỗi khởi động).*
+- **`v12.3.7 (build#1309)` — 28/12/2026 (Android):** Nâng cấp toàn diện Lossless FLAC — Monochrome v3.0 Conductor v2 + `WebCheckCardHost`, bộ giải mã native `libFLAC 1.5.0` (`libmochyflac.so`), USB DAC `RateChoice` + `SincResampler` + TPDF dither, sửa `PassBlockers` 8D Audio và chuyển mượt `Opus → FLAC`.
+- **`v12.3.6 (build#1306)` — 29/11/2026 (Desktop):** Sửa triệt để lỗi cắt lề trái chữ & quầng sáng lời bài hát khi phóng nhẹ dòng đang hát (`transform-origin: left center` + mở rộng hành lang đệm scrollport).
+
+<details>
+<summary>Xem các bản phát hành trước đó (v12.3.5 → v12.0.0)</summary>
+
+- **`v12.3.5 (Desktop)`:** Sửa lỗi không tắt được app khi chạy nền (`will-prevent-unload` + `quitApplicationCleanly()`), chỉ ẩn xuống khay khi đang phát nhạc và tối ưu triệt để GPU/CPU chống lag.
+- **`v12.3.4 (Desktop)`:** Sửa dứt điểm lỗi sai lời bài hát (`±10s`), tích hợp YouLyPlus Karaoke từng chữ, SponsorBlock căn khớp MV và sửa lỗi cắt 8px mép trên khi phóng to trên Windows 10/11.
+- **`v12.3.3 (Desktop)`:** Nâng cấp toàn diện bản Máy tính Windows 10/11 chuẩn 3 vùng, SMTC, JumpList, Equalizer Offline và đồng bộ `mochypl1:` / `.mochypl`.
+- **`v12.3.2 (Android)`:** Kiểm tra sâu toàn app, gộp 15+ HTTP client vào `AppProxy.sharedClient`, vá rò rỉ socket/memory/coroutine và giảm tiêu hao pin/CPU/GPU khi nền.
+- **`v12.3.1 (Android)`:** Tinh chỉnh Re'cap, chuẩn hóa Gemini OpenAI-compatible (`/chat/completions`) mặc định `gemini-3.5-flash-lite` hỗ trợ `Romanized` và hoàn thiện 100% tiếng Việt.
+- **`v12.3.0 (Android)`:** Xuất Video Re'cap 1080p 60fps kèm nhạc nền, xuất Ảnh Hóa đơn từng phần và bộ 4 nâng cấp Re'cap (*8 danh hiệu Hệ người nghe, Streak, So sánh kỳ trước, Lưu Top 25 thành Playlist*).
+- **`v12.0.0 (Android & Desktop)`:** Nền tảng Mochy Music 8.4.2 + 8D Audio, Cover Zoom, Widget màn hình chính, Discord RPC Canvas/GIF, Mochy Cloud liên kết Google ↔ `@username` và hệ sinh thái 5 Module nguồn nhạc + 4 Look Modules.
+
+</details>
+
+---
+
+## 📥 Tải Về & Hướng Dẫn Cài Đặt
+
+👉 Mở trang **[Bản phát hành mới nhất — v12.4.1 (build#1312)](https://github.com/buiduchuy2010qn-prog/Mochy-Music/releases/latest)** và chọn tệp phù hợp với thiết bị của bạn:
+
+| Thiết bị / Hệ điều hành | Tệp cài đặt mới nhất | Ghi chú |
 | :--- | :--- | :--- |
-| 📱 **Android 64-bit (Khuyên dùng)** | `Mochy-Music-v<Phiên_bản>-vi-arm64.apk` | Tối ưu cho hầu hết điện thoại Android 7.0+ đời mới, hỗ trợ cài đè OTA |
-| 📱 **Android Universal (32-bit / 64-bit, J6/J7 Android 8.1)** | `Mochy-Music-v<Phiên_bản>-vi-universal.apk` | Dùng cho máy 32-bit `armeabi-v7a` (như Galaxy J6 / J7 Android 8.1); tự bật chế độ tối ưu RAM/GPU trong Cài đặt › Tùy chỉnh › Làm mờ |
-| 🪟 **Máy tính Windows (Khuyên dùng)** | `Mochy-Music-v<Phiên_bản>-Windows-x64-Setup.exe` | Bộ cài đặt chuẩn Windows, hỗ trợ tự động tải & cài đè OTA |
-| 🪟 **Máy tính Windows (Chạy ngay)** | `Mochy-Music-v<Phiên_bản>-Windows-x64-Portable.exe` | Bản Portable mở lên dùng ngay không cần cài đặt |
-| 🐧 **Máy tính Linux (Mọi bản phân phối)** | `Mochy-Music-v<Phiên_bản>-Linux-x86_64.AppImage` | Cấp quyền thực thi (`chmod +x`) và chạy trực tiếp |
-| 🐧 **Ubuntu / Debian / Linux Mint** | `Mochy-Music-v<Phiên_bản>-Linux-amd64.deb` | Cài đặt qua `sudo apt install ./Mochy-Music-v*-Linux-amd64.deb` |
+| 📱 **Android 64-bit (Khuyên dùng)** | `Mochy-Music-v12.4.1-vi-arm64.apk` | Tối ưu cho điện thoại Android 7.0+ đời mới, cài đè OTA giữ nguyên toàn bộ dữ liệu |
+| 📱 **Android Universal (32-bit / 64-bit)** | `Mochy-Music-v12.4.1-vi-universal.apk` | Dùng cho máy 32-bit `armeabi-v7a` (Galaxy J6 / J7 Android 8.1+); tự bật tối ưu RAM/GPU cho máy yếu |
+| 🪟 **Windows Bộ cài đặt (Khuyên dùng)** | `Mochy-Music-v12.3.6-Windows-x64-Setup.exe` | Bộ cài chuẩn Windows 10/11 (64-bit), hỗ trợ tự động cập nhật OTA |
+| 🪟 **Windows Bản chạy ngay (Portable)** | `Mochy-Music-v12.3.6-Windows-x64-Portable.exe` | Mở chạy trực tiếp không cần cài đặt |
+| 🐧 **Linux (Mọi bản phân phối)** | `Mochy-Music-v12.3.6-Linux-x86_64.AppImage` | Cấp quyền thực thi (`chmod +x`) và chạy trực tiếp |
+| 🐧 **Ubuntu / Debian / Linux Mint** | `Mochy-Music-v12.3.6-Linux-amd64.deb` | Cài đặt qua `sudo apt install ./Mochy-Music-v12.3.6-Linux-amd64.deb` |
 
 ---
 
-## 📜 Bản quyền & Ghi công Tác giả (License & Credits)
+## 🗺️ Lộ Trình Phát Triển
 
-Dự án được phát hành theo giấy phép mã nguồn mở **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**:
+Xem chi tiết trạng thái từng hạng mục đã hoàn thành và kế hoạch sắp tới tại **[Roadmap.md](Roadmap.md)**.
+
+---
+
+## 📜 Bản Quyền & Ghi Công Tác Giả (License & Credits)
+
+Dự án được phát hành theo giấy phép mã nguồn mở **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** (xem thêm [NOTICE.md](NOTICE.md) và thông báo mã nguồn native bên thứ ba tại [app/src/main/cpp/third_party/NOTICE.md](app/src/main/cpp/third_party/NOTICE.md)):
 
 | Vai trò | Tác giả / Nhà phát triển | Liên kết |
 | :--- | :--- | :--- |
 | 🌟 **Người chỉnh sửa, Việt hóa 100% & Phát triển Đa nền tảng / OTA** | **Đức Huy (`@buiduchuy2010qn-prog`)** | [Kho mã nguồn chính thức (`buiduchuy2010qn-prog/Mochy-Music`)](https://github.com/buiduchuy2010qn-prog/Mochy-Music) |
-| 👑 **Tác giả gốc dự án (Original Authors)** | **Roo (`@realidkroo` / mochyDH P ASHOKAN)** & **key (`@realkeichi`)** | [Ủng hộ tác giả gốc trên Ko-fi](https://ko-fi.com/idkroo) |
+| 👑 **Tác giả gốc dự án (Original Authors)** | **Roo (`@realidkroo` / P ASHOKAN)** & **key (`@realkeichi`)** | [Kho gốc `realidkroo/Mochy-Music`](https://github.com/realidkroo/Mochy-Music) · [Ko-fi](https://ko-fi.com/idkroo) |
 | 🤝 **Dự án nền tảng (Upstream Base)** | **ViviMusic (`@vivizzz007`)** & **Metrolist (`@mostafaalagamy`)** | [ViviMusic](https://github.com/vivizzz007/vivi-music) · [Metrolist](https://github.com/mostafaalagamy/Metrolist) |

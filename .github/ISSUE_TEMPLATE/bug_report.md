@@ -1,41 +1,28 @@
 ---
-name: Bug report
-about: Anything buggy?
-title: bugs help pls
+name: Báo lỗi (Bug report)
+about: Báo cáo lỗi crash, âm thanh, lời bài hát hoặc giao diện trên Android / Windows / Linux
+title: "[Bug] "
 labels: bug
 assignees: ''
 type: Bug
 
 ---
 
-pls remove all (---)
+### Mô tả lỗi
+Mô tả ngắn gọn lỗi đang gặp phải, xảy ra ở màn hình/chức năng nào.
 
-**The bug is**
-(A clear and concise description of what the bug is, where it happens, how, and when. pls delete this)
+### Các bước tái hiện
+1. Mở mục '...'
+2. Nhấn vào '...'
+3. Lỗi xảy ra: '...'
 
-**how can it happen**
-(Steps to reproduce the behavior)
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
-etc
+### Kết quả mong muốn
+Ứng dụng lẽ ra nên hoạt động như thế nào?
 
-**And that's not right it should be like**
-(A clear and concise description of what you expected to happen.)
+### Thiết bị & Phiên bản
+- **Nền tảng:** Android (arm64 / universal) / Windows (Setup / Portable) / Linux (AppImage / DEB)
+- **Phiên bản ứng dụng:** (ví dụ: `v12.4.1` cho Android hoặc `v12.3.6` cho Windows/Linux)
+- **Thiết bị & Hệ điều hành:** (ví dụ: Samsung S23 — Android 14, Windows 11 24H2)
 
-**Here look**
-(If applicable, add screenshots to help explain your problem.)
-
-**And my device is**
- - Device: [e.g. iPhone67]
- - OS: [e.g. SlopOS - Android 67 verity]
- - The app Version [e.g. 22]
-
-**Additional context**
-Add any other context about the problem here.
-
----
-
-tick this pls
-[ ] - This issue is not written completely by LLM
+### Ảnh chụp màn hình / Log lỗi (nếu có)
+Đính kèm ảnh chụp màn hình hoặc log `adb logcat -s MochyCrash` nếu là lỗi crash trên Android.
