@@ -9,11 +9,12 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
+import com.mochyy.mochymusic.playback.audio.SincResampler
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 
-/** plays one player's songs to audio pass's exclusive output; the router only hands it songs that can go there untouched */
+/** plays one player's songs to audio pass's exclusive output; handles direct integer packing, optional dithered volume, and native-rate SincResampler */
 @UnstableApi
 class PassSink(private val pass: AudioPass) : AudioSink {
 
@@ -23,14 +24,12 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     private var playing = false
     private var muted = false
 
-    // the song as the decoder hands it over, the file it came from, and the output it plays on
     private var input: Format? = null
     private var source: Format? = null
     private var sourceBits = 16
     private var transport: PassTransport? = null
     private var transportPlaying = false
 
-    // media time of the first frame since the last flush, and frames handed over since then
     private var startUs = C.TIME_UNSET
     private var writtenFrames = 0L
     private var queuedFrames = 0L
@@ -39,6 +38,11 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     private var draining = false
     private var exact = true
 
+    private var resampler: SincResampler? = null
+    private var planes = Array(2) { FloatArray(0) }
+    private var resampled = Array(2) { FloatArray(0) }
+    private val dither = PassPcm.Tpdf()
+
     /** whether this song can go out untouched right now */
     fun canTake(format: Format, source: Format?): Boolean = pass.canTake(format, source, this)
 
@@ -46,8 +50,9 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     fun configure(format: Format, source: Format?) {
         val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
         val open = transport
-        // the next song in the same format keeps the output open, so an album plays gapless
-        if (open != null && (open.sampleRate != format.sampleRate || open.channels != format.channelCount || open.bits < bits)) closeTransport()
+        if (open != null && (open.sampleRate != format.sampleRate || open.channels != format.channelCount || open.bits < bits || resampler != null)) {
+            closeTransport()
+        }
         input = format
         this.source = source
         sourceBits = bits
@@ -63,8 +68,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         if (startUs == C.TIME_UNSET) {
             startUs = presentationTimeUs
         } else if (pending == null) {
-            // a gap or a jump in the stream's time: the clock is lined up with it again instead of drifting
-            val expected = startUs + framesToUs(queuedFrames, format.sampleRate)
+            val expected = startUs + framesToUs(queuedFrames, output.sampleRate)
             if (abs(presentationTimeUs - expected) > 200_000) {
                 startUs += presentationTimeUs - expected
                 listener?.onPositionDiscontinuity()
@@ -76,10 +80,11 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         }
         val out = pending!!
         val frameBytes = output.channels * output.bits / 8
-        writtenFrames += output.write(out) / frameBytes
-        if (playing && !transportPlaying) startPlaying(output)
+        if (out.hasRemaining()) {
+            writtenFrames += output.write(out) / frameBytes
+        }
+        if (playing && !transportPlaying && writtenFrames > 0) startPlaying(output)
         if (out.hasRemaining()) return false
-        // only now is the decoder's buffer used up: if the output fails first, the router plays the whole buffer the normal way
         buffer.position(buffer.limit())
         queuedFrames += out.limit() / frameBytes
         pending = null
@@ -89,10 +94,25 @@ class PassSink(private val pass: AudioPass) : AudioSink {
 
     private fun openTransport(format: Format): PassTransport {
         val opened = pass.open(format, source, this)
+        val nextResampler = if (opened.sampleRate != format.sampleRate) {
+            SincResampler.create(format.sampleRate, opened.sampleRate, format.channelCount)
+                ?: run {
+                    runCatching { opened.release() }
+                    pass.release(this)
+                    throw PassFailure("couldn't create resampler ${format.sampleRate} -> ${opened.sampleRate}")
+                }
+        } else null
+        resampler = nextResampler
         transport = opened
         transportPlaying = false
-        exact = true
-        pass.playing(opened, sourceBits, source, exact)
+        exact = nextResampler == null
+        pass.playing(
+            transport = opened,
+            sourceBits = sourceBits,
+            source = source,
+            exact = exact && opened.gain >= 0.9999f,
+            resampledFrom = format.sampleRate.takeIf { it != opened.sampleRate },
+        )
         return opened
     }
 
@@ -104,41 +124,83 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     private var scratch: ByteBuffer? = null
 
     private fun convert(buffer: ByteBuffer, format: Format, output: PassTransport): ByteBuffer {
-        val input = buffer.duplicate()
-        val frames = input.remaining() / (PassPcm.bytesPerSample(format.pcmEncoding) * format.channelCount)
+        val inBuf = buffer.duplicate()
+        val channels = format.channelCount
+        val frames = inBuf.remaining() / (PassPcm.bytesPerSample(format.pcmEncoding) * channels)
+        val r = resampler
+        val gain = output.gain
+        if (r != null) {
+            ensurePlanes(channels, frames)
+            PassPcm.toPlanes(inBuf, format.pcmEncoding, channels, frames, planes)
+            val maxOut = r.maxOutputFrames(frames)
+            ensureResampled(channels, maxOut)
+            val outFrames = r.process(planes, frames, resampled)
+            val size = outFrames * output.channels * output.bits / 8
+            val out = scratch?.takeIf { it.capacity() >= size }
+                ?: ByteBuffer.allocateDirect(maxOf(size, 16_384)).order(ByteOrder.LITTLE_ENDIAN).also { scratch = it }
+            out.clear()
+            PassPcm.fromPlanes(resampled, outFrames, output.channels, output.bits, out, muted, dither, gain)
+            out.flip()
+            return out
+        }
+
         val size = frames * output.channels * output.bits / 8
-        // a direct buffer, so the native outputs can read it without a copy
-        val out = scratch?.takeIf { it.capacity() >= size } ?: ByteBuffer.allocateDirect(maxOf(size, 16_384)).order(ByteOrder.LITTLE_ENDIAN).also { scratch = it }
+        val out = scratch?.takeIf { it.capacity() >= size }
+            ?: ByteBuffer.allocateDirect(maxOf(size, 16_384)).order(ByteOrder.LITTLE_ENDIAN).also { scratch = it }
         out.clear()
-        val wasExact = PassPcm.convert(input, format.pcmEncoding, format.channelCount, sourceBits, output.bits, out, muted)
+        val wasExact = PassPcm.convert(
+            input = inBuf,
+            encoding = format.pcmEncoding,
+            channels = channels,
+            sourceBits = sourceBits,
+            outBits = output.bits,
+            output = out,
+            muted = muted,
+            gain = gain,
+            dither = dither,
+        )
         out.flip()
-        if (!wasExact && exact) {
-            exact = false
-            pass.playing(output, sourceBits, source, false)
+        val nowExact = wasExact && gain >= 0.9999f
+        if (nowExact != exact) {
+            exact = nowExact
+            pass.playing(output, sourceBits, source, exact, resampledFrom = null)
         }
         return out
     }
 
+    private fun ensurePlanes(channels: Int, frames: Int) {
+        if (planes.size != channels || planes[0].size < frames) {
+            planes = Array(channels) { FloatArray(frames + frames / 4) }
+        }
+    }
+
+    private fun ensureResampled(channels: Int, frames: Int) {
+        if (resampled.size != channels || resampled[0].size < frames) {
+            resampled = Array(channels) { FloatArray(frames + frames / 4) }
+        }
+    }
+
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         val output = transport ?: return AudioSink.CURRENT_POSITION_NOT_SET
-        val format = input ?: return AudioSink.CURRENT_POSITION_NOT_SET
         if (startUs == C.TIME_UNSET) return AudioSink.CURRENT_POSITION_NOT_SET
         val played = runCatching { output.playedFrames() }.getOrDefault(writtenFrames)
-        return startUs + framesToUs(minOf(played, writtenFrames), format.sampleRate)
+        return startUs + framesToUs(minOf(played, writtenFrames), output.sampleRate)
     }
 
     override fun playToEndOfStream() {
         draining = true
         val output = transport ?: return
         pending?.let { out ->
-            writtenFrames += output.write(out) / (output.channels * output.bits / 8)
+            if (out.hasRemaining()) {
+                writtenFrames += output.write(out) / (output.channels * output.bits / 8)
+            }
             if (!out.hasRemaining()) {
                 pendingSource?.let { it.position(it.limit()) }
                 pending = null
                 pendingSource = null
             }
         }
-        if (playing && !transportPlaying) startPlaying(output)
+        if (playing && !transportPlaying && writtenFrames > 0) startPlaying(output)
     }
 
     override fun isEnded(): Boolean {
@@ -165,6 +227,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
 
     override fun flush() {
         runCatching { transport?.flush() }
+        resampler?.reset()
         transportPlaying = false
         startUs = C.TIME_UNSET
         writtenFrames = 0
@@ -184,6 +247,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     override fun release() = reset()
 
     private fun closeTransport() {
+        resampler = null
         val open = transport ?: return
         transport = null
         transportPlaying = false
@@ -191,7 +255,6 @@ class PassSink(private val pass: AudioPass) : AudioSink {
         pass.release(this)
     }
 
-    // only muting reaches an exclusive output: any other volume is a blocker, and the song plays the normal way then
     override fun setVolume(volume: Float) {
         muted = volume <= 0.0001f
     }
@@ -219,7 +282,7 @@ class PassSink(private val pass: AudioPass) : AudioSink {
     override fun setAudioSessionId(audioSessionId: Int) = Unit
     override fun setAuxEffectInfo(auxEffectInfo: AuxEffectInfo) = Unit
     override fun getAudioTrackBufferSizeUs(): Long =
-        transport?.let { t -> input?.let { framesToUs(t.capacityFrames, it.sampleRate) } } ?: C.TIME_UNSET
+        transport?.let { t -> framesToUs(t.capacityFrames, t.sampleRate) } ?: C.TIME_UNSET
     override fun enableTunnelingV21() = Unit
     override fun disableTunneling() = Unit
 

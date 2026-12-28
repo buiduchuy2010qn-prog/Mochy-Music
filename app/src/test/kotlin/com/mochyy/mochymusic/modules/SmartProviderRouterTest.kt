@@ -83,12 +83,14 @@ class SmartProviderRouterTest {
     }
 
     @Test
-    fun vietnameseSongsPrioritizeZingMp3ThenYouTubeRegardlessOfNetwork() {
+    fun vietnameseSongsRespectLosslessOnWifiAndPrioritizeZingOnCellular() {
         val policy = SmartRoutingPolicy()
         val vnTrack = TrackQuery(title = "Nơi Này Có Anh", artists = listOf("Sơn Tùng M-TP"))
         assertTrue(VietnameseTrackDetector.isVietnameseTrack(vnTrack))
 
-        val wifiOrder = SmartProviderRouter.computeOrder(
+        // When user places Lossless (Monochrome / Apple Music) above Zing/YouTube, Wi-Fi keeps Lossless first
+        // and falls back straight to Zing MP3 -> YouTube Music for Vietnamese songs
+        val wifiLosslessOrder = SmartProviderRouter.computeOrder(
             baseOrder = allBaseOrder,
             usable = { true },
             skip = emptySet(),
@@ -97,14 +99,47 @@ class SmartProviderRouterTest {
             remembered = null,
             policy = policy,
         )
-        assertEquals(ZingMp3Module.Id, wifiOrder[0])
-        assertEquals(SourceModules.YouTubeId, wifiOrder[1])
-        assertEquals(MonochromeModule.Id, wifiOrder[2])
+        assertEquals(MonochromeModule.Id, wifiLosslessOrder[0])
+        assertEquals(AppleMusicModule.Id, wifiLosslessOrder[1])
+        assertEquals(ZingMp3Module.Id, wifiLosslessOrder[2])
+        assertEquals(SourceModules.YouTubeId, wifiLosslessOrder[3])
 
-        // If Zing MP3 is disabled, YouTube takes #1 cleanly and Zing MP3 is never injected
+        // On 4G/5G cellular, Vietnamese songs still prioritize fast Zing MP3 -> YouTube ahead of heavy Lossless
+        val cellVnOrder = SmartProviderRouter.computeOrder(
+            baseOrder = allBaseOrder,
+            usable = { true },
+            skip = emptySet(),
+            networkTier = NetworkTier.CELLULAR_METERED,
+            isVietnamese = true,
+            remembered = null,
+            policy = policy,
+        )
+        assertEquals(ZingMp3Module.Id, cellVnOrder[0])
+        assertEquals(SourceModules.YouTubeId, cellVnOrder[1])
+
+        // When user places YouTube/Zing ahead of Monochrome, Zing MP3 takes #1 on Wi-Fi too
+        val nonLosslessFirst = listOf(
+            SourceModules.YouTubeId,
+            ZingMp3Module.Id,
+            MonochromeModule.Id,
+            AppleMusicModule.Id,
+        )
+        val wifiFastVnOrder = SmartProviderRouter.computeOrder(
+            baseOrder = nonLosslessFirst,
+            usable = { true },
+            skip = emptySet(),
+            networkTier = NetworkTier.WIFI_UNMETERED,
+            isVietnamese = true,
+            remembered = null,
+            policy = policy,
+        )
+        assertEquals(ZingMp3Module.Id, wifiFastVnOrder[0])
+        assertEquals(SourceModules.YouTubeId, wifiFastVnOrder[1])
+
+        // If Zing MP3 and lossless providers are disabled, YouTube takes #1 cleanly and Zing MP3 is never injected
         val noZingOrder = SmartProviderRouter.computeOrder(
             baseOrder = allBaseOrder,
-            usable = { it != ZingMp3Module.Id },
+            usable = { it == SourceModules.YouTubeId || it == SoundCloudModule.Id },
             skip = emptySet(),
             networkTier = NetworkTier.WIFI_UNMETERED,
             isVietnamese = true,

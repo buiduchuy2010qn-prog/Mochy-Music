@@ -118,4 +118,7 @@
     <string name="audiopass_offer_title">Có vài mục đang cản trở</string>
     <string name="audiopass_offer_body">Chế độ truyền thẳng chỉ nhận nhạc khi không có gì làm thay đổi âm thanh. Các mục này hiện đang bật:</string>
     <string name="audiopass_offer_keep">Giữ chúng bật</string>
+    <string name="audiopass_soft_volume_desc">Âm lượng kỹ thuật số có dither cho chế độ Bit-Perfect Android. Đặt về 0.0 dB để xuất nguyên bản bit-exact.</string>
+    <string name="audiopass_now_resampled">Trực tiếp tới %1$s · %2$s → %3$s kHz (Sinc) · %4$s-bit</string>
+    <string name="quality_upgraded_banner">Đã nâng cấp %1$s → %2$s · %3$s</string>
 </resources>

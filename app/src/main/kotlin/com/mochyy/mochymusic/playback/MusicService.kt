@@ -719,6 +719,13 @@ class MusicService :
 
     private val playerSilenceProcessors = HashMap<Player, SilenceDetectorAudioProcessor>()
     private val playerReplayGain = HashMap<Player, com.mochyy.mochymusic.eq.audio.ReplayGainTags>()
+    /** optional level-matching trim applied while a lossless upgrade crossfades in */
+    private val playerMatchGain = java.util.concurrent.ConcurrentHashMap<Player, Float>()
+    private val playerMatchGainBoxes = java.util.WeakHashMap<Player, FloatArray>()
+    /** background Opus -> FLAC seamless quality upgrade director */
+    private val qualityUpgrader by lazy { QualityUpgradeDirector({ scope }, QualityUpgradeHost()) }
+    private val upgradeMissedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val upgradedStreams = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
     // each player's equaliser, so it's unregistered when that player goes (crossfades make many)
     private val playerEqProcessors = HashMap<Player, CustomEqualizerAudioProcessor>()
     private val playerCrossmixProcessors = HashMap<Player, CrossmixTransitionAudioProcessor>()
@@ -1133,10 +1140,12 @@ class MusicService :
 
         val labSound = combine(
             combine(audioLab.eq, audioLab.reverb, audioLab.loudness, ::Triple),
-            audioLab.spatial,
+            combine(audioLab.spatial, audioLab.eightD, ::Pair),
             audioLab.playback,
             audioLab.volume,
-        ) { (eq, reverb, loudness), spatial, playback, volume -> LabSound(eq, reverb, loudness, spatial, playback, volume) }
+        ) { (eq, reverb, loudness), (spatial, eightD), playback, volume ->
+            LabSound(eq, reverb, loudness, spatial, playback, volume, eightD)
+        }
         combine(dataStore.data, labSound, playerVolume) { prefs, lab, volume -> passBlockersOf(prefs, lab, volume) }
             .distinctUntilChanged()
             .collect(scope) { _passBlockers.value = it }
@@ -1424,11 +1433,20 @@ class MusicService :
         }
     }
 
-    private fun createExoPlayer(publish: Boolean = true): ExoPlayer {
+    private data class PreResolvedStream(
+        val mediaId: String,
+        val result: com.mochyy.mochymusic.playback.custom.CustomStreamResult,
+    )
+
+    private fun createExoPlayer(
+        publish: Boolean = true,
+        preResolved: PreResolvedStream? = null,
+    ): ExoPlayer {
         val eqProcessor = CustomEqualizerAudioProcessor()
         equalizerService.addAudioProcessor(eqProcessor)
         // this player's song's ReplayGain, read from its file's tags when its tracks change
         val replayGain = com.mochyy.mochymusic.eq.audio.ReplayGainTags()
+        val matchGainBox = floatArrayOf(1f)
         val fxProcessors = arrayOf<androidx.media3.common.audio.AudioProcessor>(
             SpatialAudioProcessor(audioFx),
             ReverbAudioProcessor(audioFx),
@@ -1504,8 +1522,20 @@ class MusicService :
         compactBufferEnabled = useCompactBuffer
 
         val playerBuilder = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(createMediaSourceFactory())
-            .setRenderersFactory(createRenderersFactory(eqProcessor, fxProcessors, silenceProcessor, hapticAudioProcessor, crossmixProcessor, replayGain, spectrum, inspector))
+            .setMediaSourceFactory(createMediaSourceFactory(preResolved))
+            .setRenderersFactory(
+                createRenderersFactory(
+                    eqProcessor,
+                    fxProcessors,
+                    silenceProcessor,
+                    hapticAudioProcessor,
+                    crossmixProcessor,
+                    replayGain,
+                    spectrum,
+                    inspector,
+                    { matchGainBox[0] },
+                ),
+            )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setAudioAttributes(
@@ -1558,6 +1588,8 @@ class MusicService :
             }
         })
         playerReplayGain[player] = replayGain
+        playerMatchGain[player] = 1f
+        playerMatchGainBoxes[player] = matchGainBox
         playerSilenceProcessors[player] = silenceProcessor
         playerCrossmixProcessors[player] = crossmixProcessor
         playerSpectra[player] = spectrum
@@ -3133,7 +3165,10 @@ class MusicService :
         reason: Int,
     ) {
         clearStreamFailure()
-        if (!promotingCrossmix) crossmixDirector.onItemChanged()
+        if (!promotingCrossmix) {
+            crossmixDirector.onItemChanged()
+            qualityUpgrader.cancel()
+        }
 
         recordHabitOnTransition(mediaItem, reason)
 
@@ -3159,6 +3194,9 @@ class MusicService :
 
         mediaItem?.mediaId?.let { announceStreamSource(it) }
         mediaItem?.mediaId?.let { announceMusicVideoAudio(it) }
+        if (!promotingCrossmix && player.isPlaying) {
+            mediaItem?.mediaId?.let { maybeStartQualityUpgrade(it) }
+        }
 
         setupLoudnessEnhancer()
         updateEightDReverb(audioLab.eightD.value)
@@ -3356,6 +3394,7 @@ class MusicService :
                 habitPlayStartElapsedMs = android.os.SystemClock.elapsedRealtime()
             }
             MochyCloudSyncManager.cancelScheduledPlaybackResumePush()
+            player.currentMediaItem?.mediaId?.let { maybeStartQualityUpgrade(it) }
         } else {
             flushHabitPlayTime()
             if (player.currentMediaItem != null && player.currentPosition >= 10_000L) {
@@ -4595,7 +4634,9 @@ class MusicService :
         return true
     }
 
-    private fun createMediaSourceFactory(): androidx.media3.exoplayer.source.MediaSource.Factory {
+    private fun createMediaSourceFactory(
+        preResolved: PreResolvedStream? = null,
+    ): androidx.media3.exoplayer.source.MediaSource.Factory {
         val defaultFactory = DefaultMediaSourceFactory(
             createDataSourceFactory(),
             androidx.media3.extractor.DefaultExtractorsFactory(),
@@ -4616,9 +4657,14 @@ class MusicService :
                         factory
                     },
                     fetcherAction = { mediaId ->
-                        val forced = forcedRoutes.containsKey(mediaId)
-                        ((if (forced) null else deviceStream(mediaItem)) ?: routeStream(mediaId)).also { stream ->
-                            if (stream != null) playingStreams[mediaId] = stream else playingStreams.remove(mediaId)
+                        if (preResolved != null && preResolved.mediaId == mediaId) {
+                            playingStreams[mediaId] = preResolved.result
+                            preResolved.result
+                        } else {
+                            val forced = forcedRoutes.containsKey(mediaId)
+                            ((if (forced) null else deviceStream(mediaItem)) ?: routeStream(mediaId)).also { stream ->
+                                if (stream != null) playingStreams[mediaId] = stream else playingStreams.remove(mediaId)
+                            }
                         }
                     },
                     onSourceResolved = { mediaId, source ->
@@ -4643,6 +4689,7 @@ class MusicService :
         replayGain: com.mochyy.mochymusic.eq.audio.ReplayGainTags,
         spectrum: com.mochyy.mochymusic.playback.audio.AudioSpectrum,
         inspector: StreamInspector,
+        matchGain: () -> Float = { 1f },
     ) =
         object : DefaultRenderersFactory(this) {
             // the renderer below tells it which file each song comes from, so it can tell a lossless song from a lossy one
@@ -4673,7 +4720,7 @@ class MusicService :
                         SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
                         SonicAudioProcessor(),
                     ),
-                ).build(), audioOutputs, inspector), PassSink(audioPass), audioPass).also { router = it }, crossmixProcessor, audioFx, replayGain, spectrum)
+                ).build(), audioOutputs, inspector), PassSink(audioPass), audioPass).also { router = it }, crossmixProcessor, audioFx, replayGain, spectrum, matchGain)
 
             // media3's own audio renderer, built the same way, that hands the router each song's file format before its decoder starts
             override fun buildAudioRenderers(
@@ -4687,6 +4734,20 @@ class MusicService :
                 out: ArrayList<Renderer>,
             ) {
                 val songs = router
+                // Native libFLAC 1.5.0 decoder runs first for bit-exact 16/24-bit integer PCM when Audio Pass or Hi-Res output is active
+                out.add(object : com.mochyy.mochymusic.playback.audio.flac.NativeFlacRenderer(
+                    eventHandler,
+                    eventListener,
+                    audioSink,
+                    enabled = { audioPass.engaged || audioOutputs.floatAllowed || audioOutputs.passthrough },
+                ) {
+                    override fun onSourceFormat(format: Format) {
+                        songs?.sourceFormat = format
+                    }
+
+                    override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long): Long =
+                        minOf(super.getDurationToProgressUs(positionUs, elapsedRealtimeUs), PositionWakeUs)
+                })
                 out.add(object : MediaCodecAudioRenderer(
                     context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
                 ) {
@@ -4895,6 +4956,7 @@ class MusicService :
         stopWidgetUpdates()
         if (crossmixDirectorLazy.isInitialized()) crossmixDirector.release()
         if (crossmixAnalysisRepositoryLazy.isInitialized()) crossmixAnalysisRepository.release()
+        qualityUpgrader.cancel()
         fadingPlayer?.let { fading ->
             runCatching {
                 fading.stop()
@@ -5381,6 +5443,7 @@ class MusicService :
     }
 
     private fun performCrossfadeSwap(durationMs: Long, skipCurve: Boolean = false, incomingFx: CrossmixTransitionAudioProcessor? = null) {
+        qualityUpgrader.cancel()
         val nextPlayer = secondaryPlayer ?: return
         isCrossfading = true
         val currentPlayer = player
@@ -5548,6 +5611,10 @@ class MusicService :
         playerCrossmixProcessors.remove(target)
         playerSilenceProcessors.remove(target)
         playerReplayGain.remove(target)
+        playerMatchGain.remove(target)
+        playerMatchGainBoxes.remove(target)
+        playerSpectra.remove(target)
+        playerInspectors.remove(target)
         unregisterEqualizer(target)
     }
 
@@ -5756,6 +5823,164 @@ class MusicService :
         return moduleStream(mediaId, module, stream)
     }
 
+    private fun maybeStartQualityUpgrade(mediaId: String) {
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn || mediaId.startsWith("LOCAL_")) return
+        if (forcedRoutes.containsKey(mediaId)) return
+        if (castConnectionHandler?.isCasting?.value == true) return
+        if (isCrossfading || crossmixDirector.isTransitioning || transport.isFading) return
+        if (audioPass.engaged) return
+        if (_playingFrom.value[mediaId]?.providerId != com.mochyy.mochymusic.modules.SourceModules.YouTubeId) return
+        val tier = sourceModules.currentNetworkTier()
+        if (tier == com.mochyy.mochymusic.modules.NetworkTier.CELLULAR_METERED) return
+        val missedAt = upgradeMissedAt[mediaId]
+        if (missedAt != null && System.currentTimeMillis() - missedAt < QualityAutoUpgrade.MissedMemoryMs) return
+        val upgraded = upgradedStreams[mediaId]
+        if (upgraded != null && System.currentTimeMillis() - upgraded.second < QualityAutoUpgrade.UpgradedMemoryMs) return
+        val currentCodec = streamFacts.value[mediaId]?.codec?.uppercase()
+        if (currentCodec in setOf("FLAC", "ALAC", "PCM")) return
+        val hasLosslessProvider = sourceModules.order.value.any { id ->
+            val mod = sourceModules.module(id) ?: return@any false
+            sourceModules.isUsable(id) && QualityAutoUpgrade.isLosslessConfigured(mod, sourceModules.playbackPicks(id, mod))
+        }
+        if (!hasLosslessProvider) return
+        qualityUpgrader.start(mediaId)
+    }
+
+    private suspend fun findLosslessUpgradeCopy(mediaId: String): QualityUpgradeDirector.Found? {
+        val skip = recentFailures(mediaId)
+        val track = trackQueryOf(mediaId) ?: return null
+        val candidates = sourceModules.order.value.filter { id ->
+            id !in skip &&
+                id != com.mochyy.mochymusic.modules.SourceModules.YouTubeId &&
+                sourceModules.isUsable(id)
+        }
+        for (id in candidates) {
+            val module = sourceModules.module(id) ?: continue
+            val picks = sourceModules.playbackPicks(id, module)
+            if (!QualityAutoUpgrade.isLosslessConfigured(module, picks)) continue
+            val resolved = runCatching { module.resolve(track, picks) }.getOrNull() as? com.mochyy.mochymusic.module.ResolveResult.Found
+                ?: continue
+            val stream = resolved.stream
+            if (!com.mochyy.mochymusic.modules.DeviceDecoders.canPlay(stream)) continue
+            val from = streamFacts.value[mediaId]?.codec ?: "OPUS"
+            val to = QualityAutoUpgrade.codecOf(stream)
+            if (to.equals(from, ignoreCase = true) || from.uppercase() in setOf("ALAC", "FLAC", "PCM")) return null
+            return QualityUpgradeDirector.Found(
+                mediaId = mediaId,
+                providerId = id,
+                providerName = module.info.name,
+                stream = stream,
+                fromCodec = QualityAutoUpgrade.spoken(from),
+                toCodec = QualityAutoUpgrade.spoken(to),
+            )
+        }
+        return null
+    }
+
+    private inner class QualityUpgradeHost : QualityUpgradeDirector.Host {
+        override val currentPlayer: ExoPlayer get() = player
+
+        override fun canSwap(): Boolean =
+            isRunning &&
+                !isCrossfading &&
+                !crossmixDirector.isTransitioning &&
+                !transport.isFading &&
+                !audioPass.engaged &&
+                castConnectionHandler?.isCasting?.value != true
+
+        override suspend fun find(mediaId: String): QualityUpgradeDirector.Found? = findLosslessUpgradeCopy(mediaId)
+
+        override fun onMissed(mediaId: String) {
+            upgradeMissedAt[mediaId] = System.currentTimeMillis()
+        }
+
+        override fun createStandby(found: QualityUpgradeDirector.Found, positionMs: Long): ExoPlayer {
+            val cacheKey = "$ModuleCacheKeyPrefix${found.providerId}|${found.mediaId}"
+            moduleStreamHeaders[cacheKey] = found.stream.headers
+            val result = com.mochyy.mochymusic.playback.custom.CustomStreamResult(
+                streamUrl = found.stream.url,
+                isHls = found.stream.format == com.mochyy.mochymusic.module.StreamFormat.Hls,
+                isDash = found.stream.format == com.mochyy.mochymusic.module.StreamFormat.Dash,
+                source = "${found.providerName} · ${found.stream.qualityLabel}",
+                widevineLicense = (found.stream.drm as? com.mochyy.mochymusic.module.StreamDrm.Widevine)?.license,
+                cacheKey = cacheKey,
+            )
+            val standby = createExoPlayer(
+                publish = false,
+                preResolved = PreResolvedStream(found.mediaId, result),
+            )
+            val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+            standby.setMediaItems(items)
+            copyPlayOrder(from = player, to = standby)
+            standby.repeatMode = player.repeatMode
+            standby.shuffleModeEnabled = player.shuffleModeEnabled
+            standby.playbackParameters = player.playbackParameters
+            standby.seekTo(player.currentMediaItemIndex, positionMs)
+            return standby
+        }
+
+        override fun spectrumOf(player: ExoPlayer): com.mochyy.mochymusic.playback.audio.AudioSpectrum? = playerSpectra[player]
+
+        override fun setMatchGain(player: ExoPlayer, gain: Float) {
+            playerMatchGain[player] = gain
+            playerMatchGainBoxes[player]?.set(0, gain)
+        }
+
+        override fun volumeFor(share: Float): Float = targetVolume() * share.coerceIn(0f, 1f)
+
+        override fun promote(standby: ExoPlayer, outgoing: ExoPlayer, found: QualityUpgradeDirector.Found) {
+            val mediaId = found.mediaId
+            isCrossfading = true
+            fadingPlayer = outgoing
+            player = standby
+            _playerFlow.value = standby
+
+            outgoing.removeListener(this@MusicService)
+            outgoing.removeListener(sleepTimer)
+            outgoing.pauseAtEndOfMediaItems = true
+
+            standby.addListener(this@MusicService)
+            standby.addListener(sleepTimer)
+            sleepTimer.player = standby
+
+            try {
+                (mediaSession as MediaSession).player = sessionPlayer(standby)
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to swap player in MediaSession for quality upgrade")
+            }
+
+            resolvedSourceIds[mediaId] = found.providerId
+            upgradedStreams[mediaId] = found.providerId to System.currentTimeMillis()
+            sourceModules.rememberBestProvider(mediaId, found.providerId)
+            streamFacts.update {
+                it + (mediaId to StreamFacts(codec = found.stream.codec ?: found.toCodec, sampleRate = found.stream.sampleRateHz, fromModule = true))
+            }
+            notePlayingFrom(mediaId, PlayingFrom(found.providerId, found.providerName, found.stream.qualityLabel, found.stream.matched.id))
+            updateEightDReverb(audioLab.eightD.value)
+            showBanner(getString(R.string.quality_upgraded_banner, found.fromCodec, found.toCodec, found.providerName))
+        }
+
+        override fun finish(outgoing: ExoPlayer) {
+            runCatching {
+                outgoing.stop()
+                outgoing.clearMediaItems()
+                outgoing.release()
+            }
+            cleanupPlayerMaps(outgoing)
+            if (fadingPlayer === outgoing) fadingPlayer = null
+            isCrossfading = false
+        }
+
+        override fun discard(standby: ExoPlayer) {
+            runCatching {
+                standby.stop()
+                standby.clearMediaItems()
+                standby.release()
+            }
+            cleanupPlayerMaps(standby)
+        }
+    }
+
     private inner class ProviderSwitchHost : ProviderSwitch.Host {
         override fun currentMediaId(): String? = player.currentMediaItem?.mediaId?.takeIf { !it.startsWith("LOCAL_") }
 
@@ -5778,6 +6003,8 @@ class MusicService :
         }
 
         override fun switchTo(mediaId: String, route: ForcedRoute, play: Boolean) {
+            qualityUpgrader.cancel()
+            upgradedStreams.remove(mediaId)
             forcedRoutes[mediaId] = route
             sourceModules.rememberBestProvider(mediaId, route.providerId, manualPick = true)
             failedSources.remove(mediaId)

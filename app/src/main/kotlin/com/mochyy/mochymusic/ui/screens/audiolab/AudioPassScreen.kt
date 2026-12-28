@@ -182,6 +182,23 @@ fun AudioPassScreen(navController: NavController) {
                 onVolume = { db -> pass?.setDacVolume(db) },
             )
         }
+        LabCollapsible(passthrough && mode == AudioPassMode.BIT_PERFECT && dacVolume != null) {
+            Spacer(Modifier.height(12.dp))
+            dacVolume?.let { vol ->
+                LabCard(padding = 10.dp) {
+                    LabPanel {
+                        LabSlider(
+                            label = stringResource(R.string.audiopass_dac_volume),
+                            valueText = stringResource(R.string.audiopass_value_db, String.format(Locale.ROOT, "%.1f", vol.currentDb)),
+                            value = AudioPass.levelOf(vol),
+                            onValueChange = { level -> pass?.setDacVolume(AudioPass.dbAt(vol, level)) },
+                            valueRange = 0f..1f,
+                        )
+                        Note(stringResource(R.string.audiopass_soft_volume_desc))
+                    }
+                }
+            }
+        }
         LabCollapsible(passthrough && mode.exclusive) {
             Spacer(Modifier.height(12.dp))
             BlockersCard(
@@ -471,6 +488,13 @@ internal fun statusLine(status: AudioPass.Status?): String? = when (status) {
     AudioPass.Status.Waiting -> stringResource(R.string.audiopass_now_waiting)
     is AudioPass.Status.Fell -> stringResource(R.string.audiopass_now_fell, khz(status.sampleRate), status.sourceBits.toString())
     is AudioPass.Status.Playing -> when {
+        status.resampledFrom != null -> stringResource(
+            R.string.audiopass_now_resampled,
+            status.device,
+            khz(status.resampledFrom),
+            khz(status.sampleRate),
+            status.bits.toString(),
+        )
         !status.exact -> stringResource(R.string.audiopass_now_inexact, status.device)
         status.lossless -> stringResource(R.string.audiopass_now_bitperfect, status.device, khz(status.sampleRate), status.bits.toString())
         else -> stringResource(R.string.audiopass_now_untouched, status.device, khz(status.sampleRate), status.bits.toString())

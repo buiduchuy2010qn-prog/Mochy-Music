@@ -23,6 +23,8 @@ class CrossmixClockSink(
     private val replayGain: ReplayGainTags? = null,
     /** the visualizer's ear: every buffer, with its time, before the processors touch it */
     private val spectrum: AudioSpectrum? = null,
+    /** optional level-matching trim applied while a lossless upgrade fades in over an existing song */
+    private val matchGain: () -> Float = { 1f },
 ) : ForwardingAudioSink(delegate) {
 
     private var lastTimestampUs = Long.MIN_VALUE
@@ -31,6 +33,7 @@ class CrossmixClockSink(
     private var requestedVolume = 1f
     private var appliedCurve: VolumeCurve? = null
     private var appliedReplayGain = 1f
+    private var appliedMatchGain = 1f
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // a buffer the sink couldn't take yet comes back with the same timestamp, part-consumed;
@@ -40,9 +43,12 @@ class CrossmixClockSink(
             processor.onInputTimestamp(presentationTimeUs)
             spectrum?.onBuffer(buffer, presentationTimeUs)
         }
-        // the curve or the song's ReplayGain changed: the player won't send its (unchanged)
-        // volume again
-        if (audioFx != null && (audioFx.volumeCurve !== appliedCurve || replayGainFactor() != appliedReplayGain)) applyVolume()
+        // the curve, ReplayGain, or upgrade match trim changed: the player won't send its unchanged volume again
+        if ((audioFx != null && (audioFx.volumeCurve !== appliedCurve || replayGainFactor() != appliedReplayGain)) ||
+            matchGain() != appliedMatchGain
+        ) {
+            applyVolume()
+        }
         return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
     }
 
@@ -55,7 +61,8 @@ class CrossmixClockSink(
         val curve = audioFx?.volumeCurve
         appliedCurve = curve
         appliedReplayGain = replayGainFactor()
-        super.setVolume((curve?.gain(requestedVolume) ?: requestedVolume) * appliedReplayGain)
+        appliedMatchGain = matchGain()
+        super.setVolume((curve?.gain(requestedVolume) ?: requestedVolume) * appliedReplayGain * appliedMatchGain)
     }
 
     private fun replayGainFactor(): Float {

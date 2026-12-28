@@ -137,6 +137,11 @@ jobs:
             --tests "com.mochyy.mochymusic.modules.SmartProviderRouterTest" \
             --tests "com.mochyy.mochymusic.smart.SmartMixEngineTest" \
             --tests "com.mochyy.mochymusic.playback.SmartShuffleEngineTest" \
+            --tests "com.mochyy.mochymusic.playback.QualityAutoUpgradeTest" \
+            --tests "com.mochyy.mochymusic.playback.audio.flac.FlacHeaderTest" \
+            --tests "com.mochyy.mochymusic.playback.audio.pass.RateChoiceTest" \
+            --tests "com.mochyy.mochymusic.playback.audio.pass.PassPcmTest" \
+            --tests "com.mochyy.mochymusic.playback.audio.pass.PassBlockersTest" \
             --tests "com.mochyy.mochymusic.lyrics.SmartLyricsLanguageDetectorTest" \
             --tests "com.mochyy.mochymusic.api.AiTranslationApiTest" \
             --tests "com.mochyy.mochymusic.recap.RecapExportTimelineTest" \

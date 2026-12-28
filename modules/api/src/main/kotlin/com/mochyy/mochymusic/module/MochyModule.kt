@@ -62,7 +62,19 @@ interface ModuleHost {
 
     /** a folder only this module uses, for things too big for [storage]: downloaded scripts, packs */
     val folder: File
+
+    /** runs a site's visible user verification check (such as Cloudflare Turnstile) and returns its token, or null if dismissed/timed out */
+    fun webCheck(check: WebCheck): String? = null
+
+    /** what Mochy calls itself on the web ("Mochy/12.3.7 (Android 14)"), so services know which client is asking */
+    val userAgent: String get() = "Mochy"
+
+    /** how long Mochy waits for this module's lookup before moving on */
+    val waitMs: Long get() = 12_000L
 }
+
+/** a site's own check page and the hidden field it fills with its token once the user completes it; [site] is shown on the card */
+data class WebCheck(val url: String, val tokenField: String, val site: String)
 
 interface ModuleStorage {
     fun get(key: String): String?

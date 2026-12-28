@@ -664,6 +664,13 @@ class ModuleRegistry @Inject constructor(
         }
 
         override val folder: File by lazy { folderFor(module.info.id).also { it.mkdirs() } }
+
+        override fun webCheck(check: com.mochyy.mochymusic.module.WebCheck): String? =
+            com.mochyy.mochymusic.modules.browser.WebCheckRunner.run(context, check)
+
+        override val userAgent: String get() = MochyUserAgent.value
+
+        override val waitMs: Long get() = 12_000L
     }
 
     /** module apps installed on the phone, signed like mochy and built for this api */

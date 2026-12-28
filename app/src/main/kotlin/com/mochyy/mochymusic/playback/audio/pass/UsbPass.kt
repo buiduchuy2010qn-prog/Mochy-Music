@@ -36,6 +36,11 @@ internal class UsbPass private constructor(
         rememberedDb?.let { db -> v.set(transfer, minOf(db, v.originalDb)) }
     }
 
+    override val ownVolume: AudioPass.DacVolume?
+        get() = volume?.let { AudioPass.DacVolume(it.minDb, it.maxDb, it.currentDb) }
+
+    override fun setOwnVolume(db: Double): Boolean = setVolume(db) != null
+
     @Volatile private var unplugged = false
 
     /** called off the playback thread; usb control requests are safe beside the streaming worker */
@@ -81,6 +86,9 @@ internal class UsbPass private constructor(
     }
 
     companion object {
+        fun rates(dac: UsbAudioDescriptors.Dac, channels: Int, sourceBits: Int): List<Int> =
+            RateChoice.Standard.filter { UsbAudioDescriptors.plans(dac, it, channels, sourceBits).isNotEmpty() }
+
         fun open(
             usb: UsbManager,
             device: UsbDevice,

@@ -261,12 +261,23 @@ object SmartProviderRouter {
             }
         }
 
-        // 2. Vietnamese tracks prioritize Zing MP3 -> YouTube Music
+        // 2. Vietnamese tracks: on Wi-Fi respect Lossless providers if the user ranked them above Zing/YouTube,
+        //    then fall back immediately to Zing MP3 -> YouTube Music; on 4G/5G prioritize fast Zing MP3 -> YouTube.
         if (policy.vietnamesePriority && isVietnamese) {
             val vnOrder = if (policy.networkAware && networkTier == NetworkTier.CELLULAR_METERED) {
                 VietnameseCellularPriorityOrder
             } else {
-                VietnameseWifiPriorityOrder
+                val firstVnIdx = eligible.indexOfFirst { it == ZingMp3Module.Id || it == SourceModules.YouTubeId }
+                val losslessAhead = if (firstVnIdx > 0) {
+                    eligible.take(firstVnIdx).filter { it in LosslessProviders }
+                } else {
+                    emptyList()
+                }
+                if (losslessAhead.isNotEmpty()) {
+                    losslessAhead + VietnameseWifiPriorityOrder
+                } else {
+                    VietnameseWifiPriorityOrder
+                }
             }
             vnOrder.forEach(::promote)
         } else if (policy.networkAware) {

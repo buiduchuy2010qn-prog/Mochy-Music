@@ -129,4 +129,7 @@
     <string name="audiopass_offer_title">A few things are in the way</string>
     <string name="audiopass_offer_body">Passthrough only takes songs while nothing changes the sound. These are on right now:</string>
     <string name="audiopass_offer_keep">Keep them on</string>
+    <string name="audiopass_soft_volume_desc">Dithered digital volume for Android Bit-Perfect mode. Set to 0.0 dB for bit-exact full scale.</string>
+    <string name="audiopass_now_resampled">Direct to %1$s · %2$s → %3$s kHz (Sinc) · %4$s-bit</string>
+    <string name="quality_upgraded_banner">Upgraded %1$s → %2$s · %3$s</string>
 </resources>

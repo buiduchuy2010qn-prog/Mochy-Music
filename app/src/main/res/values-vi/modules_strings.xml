@@ -195,4 +195,7 @@
     <string name="module_browser_fetch_failed">Không thể tải xuống %1$s. Hãy thử lại sau một lát.</string>
     <string name="module_browser_locked_note">%1$s là một module trả phí. Hãy nhận nó trên Mochy\'s Bar, rồi quay lại đây thêm vào.</string>
     <string name="module_browser_sign_out">Đăng xuất khỏi trình duyệt</string>
+    <string name="web_check_title">Xác minh %1$s</string>
+    <string name="web_check_body">Hoàn tất xác minh nhanh của %1$s bên dưới để mở khóa phát nhạc Lossless.</string>
+    <string name="web_check_close">Đóng</string>
 </resources>

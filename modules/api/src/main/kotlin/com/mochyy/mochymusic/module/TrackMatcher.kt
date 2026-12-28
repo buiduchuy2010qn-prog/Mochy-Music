@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.module
 
+import java.text.Normalizer
 import kotlin.math.abs
 
 /** A song in a service's catalog, as its search returns it. */
@@ -26,6 +27,9 @@ object TrackMatcher {
         "demo", "cover", "edit", "mix", "version", "unplugged", "orchestral", "piano",
     )
     private val versionPatterns = versionWords.map { Regex("""\b${Regex.escape(it)}\b""") }
+    private val artistNoiseWords = setOf("official", "vevo", "topic", "music", "channel", "records", "entertainment")
+    private val diacriticsRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
+    private val dashSplitRegex = Regex("""\s+[-–—]\s+""")
 
     class Scored(val track: CatalogTrack, val score: Float)
 
@@ -45,15 +49,25 @@ object TrackMatcher {
     }
 
     fun score(query: TrackQuery, song: CatalogTrack): Float {
-        val qTitle = core(query.title)
+        val qCandidates = titleCandidates(query.title, query.artists)
         val sTitle = core(song.title)
-        val title = similarity(qTitle, sTitle)
+        val sFolded = foldDiacritics(sTitle)
+        val title = qCandidates.maxOfOrNull { qTitle ->
+            val exact = similarity(qTitle, sTitle)
+            val folded = similarity(foldDiacritics(qTitle), sFolded)
+            maxOf(exact, folded * 0.96f)
+        } ?: 0f
         if (title < 0.55f) return 0f
 
-        val songArtists = words(song.artist)
+        val songArtistsExact = words(song.artist).toSet()
+        val songArtistsFolded = words(foldDiacritics(song.artist)).toSet()
         val artist = query.artists.maxOfOrNull { a ->
-            val w = words(a)
-            if (w.isEmpty()) 0f else w.count { it in songArtists }.toFloat() / w.size
+            val cleanArtist = cleanArtistName(a)
+            val wExact = words(cleanArtist)
+            val wFolded = words(foldDiacritics(cleanArtist))
+            val scoreExact = if (wExact.isEmpty()) 0f else wExact.count { it in songArtistsExact }.toFloat() / wExact.size
+            val scoreFolded = if (wFolded.isEmpty()) 0f else wFolded.count { it in songArtistsFolded }.toFloat() / wFolded.size
+            maxOf(scoreExact, scoreFolded * 0.95f)
         } ?: 0f
         if (artist < 0.5f) return 0f
 
@@ -81,11 +95,54 @@ object TrackMatcher {
     /** the title without what sources hang on it */
     fun core(title: String): String {
         var t = title.lowercase()
+        t = t.replace(Regex("""\s*\|\s*.*$"""), " ")
         t = t.replace(Regex("""[(\[](?:feat|ft|with|prod)\.?\s[^)\]]*[)\]]"""), " ")
-        t = t.replace(Regex("""\s[-–]\s.*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv)\b.*$"""), " ")
-        t = t.replace(Regex("""[(\[][^)\]]*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|explicit|clean)\b[^)\]]*[)\]]"""), " ")
+        t = t.replace(Regex("""\s[-–—]\s.*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv)\b.*$"""), " ")
+        t = t.replace(Regex("""[(\[][^)\]]*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|explicit|clean|hd|4k)\b[^)\]]*[)\]]"""), " ")
         t = t.replace(Regex("""\b(?:feat|ft)\.?\s.*$"""), " ")
         return words(t).joinToString(" ")
+    }
+
+    /** cleans YouTube channel decorations ("Official", "VEVO", "- Topic") for catalog searches & matching */
+    fun cleanArtistName(artist: String): String {
+        val stripped = artist
+            .replace(Regex("""\s*[-–—]\s*topic\s*$""", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val tokens = stripped.split(Regex("""\s+""")).filter { it.isNotBlank() }
+        if (tokens.size <= 1) return stripped
+        val filtered = tokens.filterNot { it.lowercase() in artistNoiseWords }
+        return if (filtered.isNotEmpty()) filtered.joinToString(" ") else stripped
+    }
+
+    /** extracts the cleanest song title for search queries, stripping "Artist - " prefix when present */
+    fun searchTitle(track: TrackQuery): String =
+        extractRightSideAfterArtist(track.title, track.artists)?.takeIf { it.isNotBlank() } ?: core(track.title)
+
+    private fun titleCandidates(rawTitle: String, artists: List<String>): List<String> {
+        val base = core(rawTitle)
+        val out = ArrayList<String>(3)
+        if (base.isNotEmpty()) out += base
+        extractRightSideAfterArtist(rawTitle, artists)?.takeIf { it.isNotEmpty() && it !in out }?.let { out += it }
+        return out
+    }
+
+    private fun extractRightSideAfterArtist(rawTitle: String, artists: List<String>): String? {
+        if (artists.isEmpty()) return null
+        val beforePipe = rawTitle.replace(Regex("""\s*\|\s*.*$"""), "").trim()
+        val parts = dashSplitRegex.split(beforePipe, limit = 2)
+        if (parts.size != 2) return null
+        val leftWords = words(foldDiacritics(parts[0])).toSet()
+        if (leftWords.isEmpty()) return null
+        val artistMatchesLeft = artists.any { a ->
+            val aw = words(foldDiacritics(cleanArtistName(a)))
+            aw.isNotEmpty() && aw.count { it in leftWords }.toFloat() / aw.size >= 0.5f
+        }
+        return if (artistMatchesLeft) core(parts[1]) else null
+    }
+
+    internal fun foldDiacritics(text: String): String {
+        val replaced = text.replace('đ', 'd').replace('Đ', 'D')
+        return diacriticsRegex.replace(Normalizer.normalize(replaced, Normalizer.Form.NFD), "")
     }
 
     private fun words(text: String): List<String> =

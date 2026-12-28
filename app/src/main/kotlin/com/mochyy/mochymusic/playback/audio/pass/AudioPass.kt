@@ -12,6 +12,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import com.mochyy.mochymusic.constants.AudioPassMode
 import com.mochyy.mochymusic.playback.audio.AudioOutputs
+import com.mochyy.mochymusic.playback.audio.SincResampler
 import com.mochyy.mochymusic.playback.audio.UsbDacReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,13 +22,22 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
-/** the one exclusive output every player shares: which songs may go to it, opening it, and what the page shows about it (docs/notes/audio-output.md) */
+/** the one exclusive output every player shares: which songs may go to it, opening it, and what the page shows about it */
 class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     sealed interface Status {
         data object Off : Status
         data object Waiting : Status
-        data class Playing(val mode: AudioPassMode, val device: String, val sampleRate: Int, val bits: Int, val sourceBits: Int, val lossless: Boolean, val exact: Boolean) : Status
+        data class Playing(
+            val mode: AudioPassMode,
+            val device: String,
+            val sampleRate: Int,
+            val bits: Int,
+            val sourceBits: Int,
+            val lossless: Boolean,
+            val exact: Boolean,
+            val resampledFrom: Int? = null,
+        ) : Status
         data class Fell(val mode: AudioPassMode, val sampleRate: Int, val sourceBits: Int) : Status
     }
 
@@ -66,6 +76,7 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
     private val failed = HashSet<String>()
     @Volatile private var directReleasedAt = 0L
     private val remembered = HashMap<String, Double>()
+    @Volatile private var softVolumeDb: Double? = null
     private val volumeWork = Executors.newSingleThreadExecutor { Thread(it, "AudioPassVolume") }
     private val pendingVolume = AtomicReference<Double?>(null)
     private val volumeListeners = mutableListOf<WeakReference<() -> Unit>>()
@@ -88,7 +99,6 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         this.mode = mode
         this.blocked = blocked
         this.allowFixedVolume = allowFixedVolume
-        // the direct driver needs android's ok before the first song; asking now means the dialog shows while the page is open
         if (engaged && mode == AudioPassMode.DIRECT_USB) usb.requestPermission()
         if (owner == null) _status.value = if (engaged) Status.Waiting else Status.Off
         bump()
@@ -119,14 +129,20 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         return skip == null
     }
 
-    // why this song can't go to the exclusive output right now, null when it can
+    private fun canConvert(from: Int, to: Int, channels: Int): Boolean =
+        SincResampler.create(from, to, channels) != null
+
+    private fun pickTargetRate(songRate: Int, supportedRates: Collection<Int>, channels: Int): Int? {
+        if (songRate in supportedRates) return songRate
+        return RateChoice.nearest(songRate, supportedRates) { canConvert(songRate, it, channels) }
+    }
+
     private fun skipFor(format: Format, source: Format?, requester: Any): Skip? {
         if (owner != null && owner !== requester) return Skip.Busy
         if (format.sampleMimeType != MimeTypes.AUDIO_RAW || format.channelCount !in 1..2 || format.sampleRate <= 0) return Skip.Format
         if (format.pcmEncoding !in PassPcm.Encodings) return Skip.Format
         if (!takesLossy && !isLossless(source)) return Skip.Lossy
         val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
-        // the decoder started before passthrough was on and already cut the song to 16 bits; sent on, the page would call that bit-perfect (issue 235)
         if (format.pcmEncoding == C.ENCODING_PCM_16BIT && bits > 16) return Skip.Decoded16
         if (key(format.sampleRate, format.channelCount, bits) in failed) return Skip.FellBefore
         val rate = format.sampleRate
@@ -135,9 +151,9 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
             AudioPassMode.SONG_RATE -> Skip.Format
             AudioPassMode.BIT_PERFECT -> {
                 val output = usbOutput() ?: return Skip.NoDac
-                Skip.DacCantPlay.takeIf {
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || MixerPass.pick(audio, output, rate, channels, bits) == null
-                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return Skip.DacCantPlay
+                val supported = MixerPass.rates(audio, output, channels, bits)
+                Skip.DacCantPlay.takeIf { pickTargetRate(rate, supported, channels) == null }
             }
             AudioPassMode.EXCLUSIVE_USB -> when {
                 usbOutput() == null -> Skip.NoDac
@@ -153,12 +169,13 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
                 val device = usb.device() ?: return Skip.NoDac
                 if (!usb.hasPermission(device)) return Skip.NoUsbAccess
                 val dac = usb.dac(device) ?: return Skip.NoUsbAccess
-                Skip.DacCantPlay.takeIf { UsbAudioDescriptors.plans(dac, rate, channels, bits).isEmpty() }
+                val supported = UsbPass.rates(dac, channels, bits)
+                Skip.DacCantPlay.takeIf { pickTargetRate(rate, supported, channels) == null }
             }
         }
     }
 
-    /** opens the output for this song, or says why not; the caller owns it until it hands it back */
+    /** opens the output for this song (at its native rate, or nearest DAC-supported rate converted with SincResampler) */
     @Synchronized
     internal fun open(format: Format, source: Format?, requester: Any): PassTransport {
         if (owner != null && owner !== requester) throw PassFailure("another player holds the output")
@@ -170,8 +187,12 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
             AudioPassMode.BIT_PERFECT -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw PassFailure("needs android 14")
                 val device = usbOutput() ?: throw PassFailure("no usb dac")
+                val supported = MixerPass.rates(audio, device, channels, bits)
+                val targetRate = pickTargetRate(rate, supported, channels)
+                    ?: throw PassFailure("the dac has no bit-perfect setting for $rate Hz ${bits}-bit")
                 outputs.releaseMixer()
-                MixerPass.open(audio, device, rate, channels, bits)
+                val startDb = usbStartDb(softVolumeDb, null, phoneVolumeDb(audio))
+                MixerPass.open(audio, device, targetRate, channels, bits, startDb)
             }
             AudioPassMode.EXCLUSIVE_USB -> ExclusivePass.open(usbOutput() ?: throw PassFailure("no usb dac"), rate, channels, bits)
             AudioPassMode.EXCLUSIVE_DAC -> ExclusivePass.open(wiredOutput() ?: throw PassFailure("no headphones"), rate, channels, bits)
@@ -179,7 +200,19 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
                 val manager = usb.manager ?: throw PassFailure("no usb")
                 val device = usb.device() ?: throw PassFailure("no usb dac")
                 val dac = usb.dac(device) ?: throw PassFailure("no usb access")
-                UsbPass.open(manager, device, dac, rate, channels, bits, allowFixedVolume, remembered[dacKey(device.vendorId, device.productId)])
+                val supported = UsbPass.rates(dac, channels, bits)
+                val targetRate = pickTargetRate(rate, supported, channels)
+                    ?: throw PassFailure("the dac has no setting for $rate Hz ${bits}-bit")
+                UsbPass.open(
+                    manager,
+                    device,
+                    dac,
+                    targetRate,
+                    channels,
+                    bits,
+                    allowFixedVolume,
+                    remembered[dacKey(device.vendorId, device.productId)],
+                )
             }
         }
         owner = requester
@@ -199,7 +232,6 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         _status.value = if (engaged) Status.Waiting else Status.Off
     }
 
-    /** this song couldn't open, so the same format isn't tried again on this dac until something changes */
     @Synchronized
     internal fun failed(format: Format, source: Format?, why: String) {
         val bits = PassPcm.sourceBits(format.pcmEncoding, source?.pcmEncoding)
@@ -208,8 +240,23 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         _status.value = Status.Fell(mode, format.sampleRate, bits)
     }
 
-    internal fun playing(transport: PassTransport, sourceBits: Int, source: Format?, exact: Boolean) {
-        _status.value = Status.Playing(mode, transport.deviceName, transport.sampleRate, transport.bits, sourceBits, isLossless(source), exact)
+    internal fun playing(
+        transport: PassTransport,
+        sourceBits: Int,
+        source: Format?,
+        exact: Boolean,
+        resampledFrom: Int? = null,
+    ) {
+        _status.value = Status.Playing(
+            mode = mode,
+            device = transport.deviceName,
+            sampleRate = transport.sampleRate,
+            bits = transport.bits,
+            sourceBits = sourceBits,
+            lossless = isLossless(source),
+            exact = exact,
+            resampledFrom = resampledFrom,
+        )
     }
 
     /** right after the direct driver lets go, android hasn't taken the dac back yet; a normal song started then would play from the speaker */
@@ -223,15 +270,18 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         return true
     }
 
-    /** sets the dac's own volume while the direct driver plays; a dragged slider sends many, only the latest goes out */
+    /** sets the active exclusive output's own volume (hardware DAC knob in Direct USB or dithered gain in Bit-Perfect) */
     fun setDacVolume(db: Double) {
         if (pendingVolume.getAndSet(db) != null) return
         volumeWork.execute {
             val target = pendingVolume.getAndSet(null) ?: return@execute
-            val pass = synchronized(this) { active as? UsbPass } ?: return@execute
-            runCatching { pass.setVolume(target) }
-                .onSuccess { publishVolume() }
-                .onFailure { Timber.tag("AudioPass").w(it, "dac volume change failed") }
+            val pass = synchronized(this) { active } ?: return@execute
+            runCatching {
+                if (pass.setOwnVolume(target)) {
+                    if (pass !is UsbPass) softVolumeDb = target.coerceIn(SoftVolume.minDb, SoftVolume.maxDb)
+                    publishVolume()
+                }
+            }.onFailure { Timber.tag("AudioPass").w(it, "dac volume change failed") }
         }
     }
 
@@ -247,7 +297,6 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         setDacVolume(dbAt(volume, level.coerceIn(0f, 1f)))
     }
 
-    /** called whenever the dac's volume appears, changes or goes away; held weakly so a swapped player isn't kept alive */
     @Synchronized
     fun addVolumeListener(listener: () -> Unit) {
         volumeListeners.removeAll { it.get() == null }
@@ -256,9 +305,14 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
 
     @Synchronized
     private fun publishVolume() {
-        val pass = active as? UsbPass
-        _dacVolume.value = pass?.volume?.let { DacVolume(it.minDb, it.maxDb, it.currentDb) }
-        pass?.let { p -> usb.device()?.let { remembered[dacKey(it.vendorId, it.productId)] = p.volume?.currentDb ?: return@let } }
+        val pass = active
+        val vol = pass?.ownVolume
+        _dacVolume.value = vol
+        if (pass is UsbPass && vol != null) {
+            usb.device()?.let { remembered[dacKey(it.vendorId, it.productId)] = vol.currentDb }
+        } else if (pass != null && vol != null) {
+            softVolumeDb = vol.currentDb
+        }
         notifyVolume()
     }
 
@@ -286,14 +340,22 @@ class AudioPass(context: Context, private val outputs: AudioOutputs) {
         private const val HandBackMs = 3_000L
         const val VolumeSteps = 16
 
-        // below this the dac's range is all silence anyway, so the bar's travel starts here
         private const val FloorDb = -80.0
+        val SoftVolume = DacVolume(FloorDb, 0.0, 0.0)
 
         private val LosslessTypes = setOf(MimeTypes.AUDIO_FLAC, MimeTypes.AUDIO_ALAC, MimeTypes.AUDIO_RAW, MimeTypes.AUDIO_WAV)
 
         fun isLossless(source: Format?): Boolean = source?.sampleMimeType in LosslessTypes
 
         private fun dacKey(vendor: Int, product: Int) = "$vendor:$product"
+
+        private fun phoneVolumeDb(audio: AudioManager?): Double {
+            if (audio == null) return 0.0
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max <= 0) return 0.0
+            val level = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+            return dbAt(SoftVolume, level.coerceIn(0f, 1f))
+        }
 
         fun levelOf(volume: DacVolume): Float {
             val floor = maxOf(volume.minDb, FloorDb)
