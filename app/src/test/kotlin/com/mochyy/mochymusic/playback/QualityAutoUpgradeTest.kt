@@ -1,5 +1,8 @@
 package com.mochyy.mochymusic.playback
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+
 import com.mochyy.mochymusic.module.MatchedTrack
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.StreamFormat
@@ -12,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
+@OptIn(UnstableApi::class)
 class QualityAutoUpgradeTest {
 
     @Test

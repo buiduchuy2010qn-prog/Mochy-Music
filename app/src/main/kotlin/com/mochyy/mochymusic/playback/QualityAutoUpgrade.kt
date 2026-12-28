@@ -1,5 +1,8 @@
 package com.mochyy.mochymusic.playback
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+
 import com.mochyy.mochymusic.module.SourceModule
 import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
@@ -23,6 +26,7 @@ typealias SpectrumFrame = Pair<Long, FloatArray>
 class CopyMatch(val lagMs: Long, val sure: Boolean, val levelDb: Float?)
 
 // the rules for moving a playing song onto a better copy, and the sums that line the two copies up
+@OptIn(UnstableApi::class)
 internal object QualityAutoUpgrade {
     // a copy this much longer or shorter is a live cut or an edit, not the same recording
     const val MaxDurationDiffMs = 5_000L

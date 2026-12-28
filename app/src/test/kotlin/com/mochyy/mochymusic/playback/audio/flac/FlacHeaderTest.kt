@@ -1,6 +1,8 @@
 package com.mochyy.mochymusic.playback.audio.flac
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -8,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** the three shapes containers hand a flac header over in all come out as the "fLaC" header libflac reads */
+@OptIn(UnstableApi::class)
 class FlacHeaderTest {
 
     // streaminfo for 24-bit stereo at 96 khz, blocks of 4096

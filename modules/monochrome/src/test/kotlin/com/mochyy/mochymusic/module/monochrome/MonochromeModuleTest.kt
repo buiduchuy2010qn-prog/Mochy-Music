@@ -63,11 +63,11 @@ class MonochromeModuleTest {
                 routes(request) ?: when {
                     request.url == "https://conductor.monochrome.st/session" ->
                         HttpResponse(200, """{"session":"sess-abc","expires":$futureExp}""".toByteArray())
-                    "/catalog/search/tracks?" in request.url ->
+                    request.url.startsWith("https://conductor.monochrome.st/catalog/search/tracks?") ->
                         HttpResponse(200, resource("search_eastside_conductor.json").toByteArray())
-                    "/v2/play/" in request.url ->
+                    request.url.startsWith("https://conductor.monochrome.st/v2/play/") ->
                         HttpResponse(200, """{"url":"https://cdn.monochrome.st/audio/eastside.flac","rid":"rid-1"}""".toByteArray())
-                    "/v2/report/" in request.url ->
+                    request.url.startsWith("https://conductor.monochrome.st/v2/report/") ->
                         HttpResponse(204, ByteArray(0))
                     request.url == "https://cdn.monochrome.st/audio/eastside.flac" ->
                         HttpResponse(206, eastsideHead)
