@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📥 Tải phiên bản mới nhất (Android v12.4.1 • Desktop v12.3.6)
+    url: https://github.com/buiduchuy2010qn-prog/Mochy-Music/releases/latest
+    about: Kiểm tra và cài đè bản phát hành ổn định mới nhất trước khi báo lỗi.
+  - name: 🗺️ Xem Lộ trình phát triển (Roadmap)
+    url: https://github.com/buiduchuy2010qn-prog/Mochy-Music/blob/main/Roadmap.md
+    about: Xem các tính năng đã hoàn thành và kế hoạch cập nhật tiếp theo.
+  - name: 📖 Hướng dẫn đóng góp (Contributing Guide)
+    url: https://github.com/buiduchuy2010qn-prog/Mochy-Music/blob/main/.github/CONTRIBUTING.md
+    about: Quy chuẩn mã nguồn, đồng bộ Tiếng Việt và quy trình CI/CD của kho.
