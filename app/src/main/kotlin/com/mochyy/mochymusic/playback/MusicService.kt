@@ -726,7 +726,8 @@ class MusicService :
     private val playerMatchGain = java.util.concurrent.ConcurrentHashMap<Player, Float>()
     private val playerMatchGainBoxes = java.util.WeakHashMap<Player, FloatArray>()
     /** background Opus -> FLAC seamless quality upgrade director */
-    private val qualityUpgrader by lazy { QualityUpgradeDirector({ scope }, QualityUpgradeHost()) }
+    private val qualityUpgraderLazy = lazy { QualityUpgradeDirector({ scope }, QualityUpgradeHost()) }
+    private val qualityUpgrader by qualityUpgraderLazy
     private val upgradeMissedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val upgradedStreams = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
     // each player's equaliser, so it's unregistered when that player goes (crossfades make many)
@@ -954,15 +955,6 @@ class MusicService :
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         setupAudioFocusRequest()
-        updateAdaptivePlaybackVolume()
-        runCatching {
-            androidx.core.content.ContextCompat.registerReceiver(
-                this,
-                systemVolumeReceiver,
-                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
-                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-        }
 
         mediaLibrarySessionCallback.apply {
             service = this@MusicService
@@ -1018,6 +1010,15 @@ class MusicService :
         playerVolume = MutableStateFlow(
             dataStore.get(PlayerVolumeKey, 1f).coerceIn(0f, 1f).let { if (it < MinRestoredVolume) 1f else it },
         )
+        updateAdaptivePlaybackVolume()
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                systemVolumeReceiver,
+                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
 
         initializeCast()
 
@@ -1463,11 +1464,18 @@ class MusicService :
     }
 
     private fun updateAdaptivePlaybackVolume() {
+        if (!::audioFx.isInitialized) return
         val sysLevel = if (::audioManager.isInitialized) {
-            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            if (max > 0) audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max else 1f
+            runCatching {
+                val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                if (max > 0) audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max else 1f
+            }.getOrDefault(1f)
         } else 1f
-        val appLevel = if (isMuted.value) 0f else playerVolume.value
+        val appLevel = when {
+            isMuted.value -> 0f
+            ::playerVolume.isInitialized -> playerVolume.value
+            else -> 1f
+        }
         audioFx.playbackVolume = (sysLevel * appLevel).coerceIn(0f, 1f)
     }
 
@@ -4991,7 +4999,7 @@ class MusicService :
         stopWidgetUpdates()
         if (crossmixDirectorLazy.isInitialized()) crossmixDirector.release()
         if (crossmixAnalysisRepositoryLazy.isInitialized()) crossmixAnalysisRepository.release()
-        qualityUpgrader.cancel()
+        if (qualityUpgraderLazy.isInitialized()) qualityUpgrader.cancel()
         fadingPlayer?.let { fading ->
             runCatching {
                 fading.stop()

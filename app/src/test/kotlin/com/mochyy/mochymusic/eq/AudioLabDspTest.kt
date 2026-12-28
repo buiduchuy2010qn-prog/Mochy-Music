@@ -479,4 +479,40 @@ class AudioLabDspTest {
             rmsDb(lowVolOut) > rmsDb(bass) + 2.5,
         )
     }
+
+    @Test
+    fun `MusicService onCreate initializes playerVolume before adaptive loudness volume sync`() {
+        val candidates = listOf(
+            java.io.File("src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt"),
+            java.io.File("app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt"),
+        )
+        val sourceFile = candidates.firstOrNull { it.isFile }
+            ?: error("Could not locate MusicService.kt from ${java.io.File(".").absolutePath}")
+        val src = sourceFile.readText()
+        val onCreateStart = src.indexOf("override fun onCreate()")
+        assertTrue("onCreate() not found", onCreateStart >= 0)
+        val onCreateWindow = src.substring(onCreateStart, minOf(src.length, onCreateStart + 14_000))
+        val playerVolumeInit = onCreateWindow.indexOf("playerVolume = MutableStateFlow(")
+        val firstVolumeSync = onCreateWindow.indexOf("updateAdaptivePlaybackVolume()")
+        val receiverRegister = onCreateWindow.indexOf("VOLUME_CHANGED_ACTION")
+        assertTrue("playerVolume init not found in onCreate()", playerVolumeInit > 0)
+        assertTrue("updateAdaptivePlaybackVolume() not found in onCreate()", firstVolumeSync > 0)
+        assertTrue("VOLUME_CHANGED_ACTION receiver registration not found in onCreate()", receiverRegister > 0)
+        assertTrue(
+            "updateAdaptivePlaybackVolume() must run AFTER playerVolume initialization in onCreate()",
+            firstVolumeSync > playerVolumeInit,
+        )
+        assertTrue(
+            "systemVolumeReceiver registration must run AFTER playerVolume initialization in onCreate()",
+            receiverRegister > playerVolumeInit,
+        )
+
+        val helperStart = src.indexOf("private fun updateAdaptivePlaybackVolume()")
+        assertTrue("updateAdaptivePlaybackVolume() helper not found", helperStart >= 0)
+        val helperBody = src.substring(helperStart, minOf(src.length, helperStart + 700))
+        assertTrue(
+            "updateAdaptivePlaybackVolume() must guard ::playerVolume.isInitialized",
+            helperBody.contains("::playerVolume.isInitialized"),
+        )
+    }
 }
