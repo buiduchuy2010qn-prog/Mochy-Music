@@ -448,6 +448,7 @@ class AudioLabDspTest {
         )
 
         // Live toggle off mid-stream stays click-free
+        vocal.flush()
         val liveInput = sine(440.0, 0.35, rate)
         val liveOut = run(vocal, liveInput) { block ->
             if (block == 10) fx.vocal = fx.vocal.copy(enabled = false)

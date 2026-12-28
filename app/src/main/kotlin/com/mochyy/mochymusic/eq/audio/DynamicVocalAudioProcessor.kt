@@ -74,6 +74,7 @@ class DynamicVocalAudioProcessor(private val service: AudioFxService) : AudioPro
     private var appliedPresenceDb = Double.NaN
     private var appliedWarmthDb = Double.NaN
     private var appliedDeEssDb = Double.NaN
+    private var stateClean = true
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount !in 1..2) {
@@ -96,12 +97,14 @@ class DynamicVocalAudioProcessor(private val service: AudioFxService) : AudioPro
         val params = service.vocal
         val out = replaceOutputBuffer(bytes)
         if (bypass.isSettledOff(params.enabled)) {
+            if (!stateClean) clearState()
             service.vocalBoostDb = 0f
             service.vocalDeEssDb = 0f
             out.put(inputBuffer)
             out.flip()
             return
         }
+        stateClean = false
 
         val clarity = params.clarity.coerceIn(0f, 1f).toDouble()
         val warmth = params.warmth.coerceIn(0f, 1f).toDouble()
@@ -132,11 +135,10 @@ class DynamicVocalAudioProcessor(private val service: AudioFxService) : AudioPro
                 envVocal += (absVoc - envVocal) * if (absVoc > envVocal) vocalAttack else vocalRelease
                 envSib += (absSib - envSib) * if (absSib > envSib) sibAttack else sibRelease
 
-                // Shape Mid channel dynamically
-                var m = mid
-                if (appliedWarmthDb > 0.05) m = warmthBell.process(m)
-                if (appliedPresenceDb > 0.05) m = presenceBell.process(m)
-                if (appliedDeEssDb < -0.05) m = deEssBell.process(m)
+                // Shape Mid channel dynamically (always run biquads so unity <-> active transitions stay phase-continuous)
+                var m = warmthBell.process(mid)
+                m = presenceBell.process(m)
+                m = deEssBell.process(m)
                 m *= trimGain
 
                 val g = bypass.next(enabled).toDouble()
@@ -234,6 +236,7 @@ class DynamicVocalAudioProcessor(private val service: AudioFxService) : AudioPro
         appliedPresenceDb = Double.NaN
         appliedWarmthDb = Double.NaN
         appliedDeEssDb = Double.NaN
+        stateClean = true
     }
 
     private fun replaceOutputBuffer(size: Int): ByteBuffer {
