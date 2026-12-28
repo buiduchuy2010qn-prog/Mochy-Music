@@ -6,5 +6,5 @@ Mochy Music (Bản Việt Hóa Toàn Diện) là ứng dụng nghe nhạc mã ng
 - Studio Audio Lab DSP: Parametric EQ + AutoEq, 4× True-Peak Limiter (ITU-R BS.1770-4), Soft-Bypass cosine không tiếng "tạch", Vang phòng thu FDN-8 Hadamard, Nâng giọng hát động + De-Esser 7.2 kHz, Bù âm lượng thích ứng ISO 226, Âm thanh 8D, Spatial & tự lưu cấu hình theo từng thiết bị
 - Giải mã gốc libFLAC 1.5.0 C++/NDK 16/24-bit nguyên bản, USB DAC Audio Pass (Bit-Perfect, SincResampler, TPDF dither) và tự nâng cấp mượt Opus → FLAC
 - Lời bài hát Karaoke đồng bộ từng chữ (YouLyPlus, LRCLIB, SimpMusic, BetterLyrics...) kèm dịch lời AI (Gemini / Mistral / DeepL)
-- Mochy Cloud đồng bộ thư viện & Cloud Handoff chuyển bài tức thời giữa Android, Windows và Linux
+- Mochy Cloud đồng bộ thư viện & Cloud Handoff chuyển bài giữa các thiết bị Android, kèm chia sẻ playlist mochypl1: / .mochypl hai chiều với Windows & Linux
 - Xuất Video Re'cap 1080p 60fps, 4 giao diện Look Modules (Kính Lỏng, OLED, iPod, Đĩa Than), Widget màn hình chính, Discord RPC, hỗ trợ máy yếu & cập nhật OTA tự động

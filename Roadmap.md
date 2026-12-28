@@ -51,6 +51,7 @@
 
 ## 🗺️ Kế Hoạch Tiếp Theo
 
+- [ ] **Tích hợp Mochy Cloud & Cloud Handoff trên Desktop Windows/Linux:** mở rộng đồng bộ tài khoản Google / `@username` trực tiếp sang bản máy tính (bên cạnh chia sẻ `mochypl1:` / `.mochypl` hiện có).
 - [ ] **Nâng cấp Audio Lab trên Desktop Windows/Linux:** đưa bộ lọc Parametric EQ, Dynamic Vocal và True-Peak Limiter lên bản Electron (WebAudio AudioWorklet).
 - [ ] **Đồng bộ chế độ Lossless / Monochrome trên Desktop:** bổ sung tùy chọn chọn nguồn phát FLAC trực tiếp trên Windows/Linux tương đương Android.
 - [ ] **Cập nhật bộ ảnh chụp màn hình Tiếng Việt (`fastlane/` & `docs/`):** thay bộ ảnh giao diện gốc bằng ảnh chụp phiên bản Việt hóa mới nhất.

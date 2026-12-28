@@ -43,7 +43,10 @@
 
 <a id="giao-dien"></a>
 
-## 📸 Giao Diện Thực Tế
+## 📸 Giao Diện Ứng Dụng (Ảnh Tham Khảo Từ `docs/assets/img/`)
+
+> [!NOTE]
+> Các ảnh dưới đây là ảnh minh họa bố cục giao diện gốc đang lưu sẵn trong thư mục `docs/assets/img/` của repo; **bản cài đặt thực tế trên thiết bị hiển thị 100% Tiếng Việt**.
 
 <p align="center">
   <table>
@@ -163,10 +166,11 @@ flowchart LR
 | **Hệ sinh thái 5 Module nguồn nhạc & 4 Look Modules** | ✅ | 🔜 Đang lên kế hoạch |
 | **Lời bài hát Karaoke từng chữ (YouLyPlus, LRCLIB, SimpMusic...)** | ✅ | ✅ (+ SponsorBlock căn khớp MV) |
 | **Dịch lời bài hát AI (Gemini / Mistral / DeepL + Romanized)** | ✅ | ✅ (Dịch VI trực tiếp) |
-| **Mochy Cloud (Google ↔ `@username`) & Cloud Handoff** | ✅ | ✅ |
+| **Mochy Cloud (Google ↔ `@username`) & Cloud Handoff** | ✅ (Đồng bộ & chuyển bài giữa các máy Android) | 🔜 Đang lên kế hoạch (hiện chia sẻ qua `mochypl1:`) |
 | **Chia sẻ / Nhập Playlist hai chiều `mochypl1:` & `.mochypl`** | ✅ | ✅ |
 | **Re'cap 60fps (Xuất Video MP4 1080p & Ảnh Hóa đơn)** | ✅ | 📊 Thống kê nghe nhạc |
-| **Widget màn hình chính / Discord RPC / Chia sẻ Locket** | ✅ | ✅ (Khay hệ thống thông minh, SMTC, JumpList) |
+| **Widget màn hình chính / Discord RPC / Chia sẻ Locket** | ✅ | — |
+| **Tích hợp hệ thống (Khay hệ thống thông minh, SMTC, JumpList)** | 📲 Thông báo Media & Android Auto | ✅ |
 | **Tối ưu máy cấu hình thấp (32-bit Android 7.0+ / GPU nền nhẹ)** | ✅ (Bản `universal`) | ✅ (Đóng băng hoạt ảnh khi ẩn khay) |
 | **Tự động kiểm tra & cài đè cập nhật OTA** | ✅ | ✅ (Windows Setup) |
 
@@ -246,7 +250,7 @@ Mở trang **[GitHub Releases mới nhất (`v12.4.1-b1312`)](https://github.com
 - **🎧 Nghe Lossless FLAC thật:** Vào **Cài đặt › Audio Lab › Chất lượng âm thanh**, bật module **Monochrome** và kéo lên trên cùng danh sách ưu tiên nguồn nhạc (kết hợp bật **Định tuyến thông minh** để dùng FLAC khi có Wi-Fi và tự về nguồn nhẹ khi ra 4G/5G).
 - **🎚️ Nghe đêm không chói tai:** Bật **Bù âm lượng thích ứng (ISO 226)** trong **Audio Lab › Audio FX › Loudness** và **Nâng giọng hát động (Ballad)** để giữ âm trầm đầy đặn và giọng hát rõ ở mức âm lượng nhỏ.
 - **📱 Máy cấu hình yếu (RAM ≤ 3 GB / Android 7–8.1):** Tải bản `universal`, công tắc **Tối ưu cho máy yếu** (*Cài đặt › Tùy chỉnh › Làm mờ*) sẽ tự bật để giảm hiệu ứng mờ nặng và tiết kiệm RAM.
-- **☁️ Liên kết 1 tài khoản cho cả Điện thoại & PC:** Đăng nhập Mochy Cloud bằng Google hoặc `@username`, sau đó dùng **Cloud Handoff** để chuyển bài đang nghe giữa hai máy trong 1 chạm.
+- **☁️ Đồng bộ Cloud & Chia sẻ Playlist hai chiều:** Đăng nhập Mochy Cloud trên Android bằng Google hoặc `@username` để đồng bộ thư viện và chuyển bài nhanh bằng **Cloud Handoff** giữa các máy Android; khi chuyển playlist giữa Android và Windows/Linux, dùng mã **`mochypl1:`** hoặc tệp **`.mochypl`**.
 
 ---
 

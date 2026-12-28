@@ -6,5 +6,5 @@ Mochy Music (Vietnamese Edition) is an ad-free, open-source music player for And
 - Studio Audio Lab DSP: Parametric EQ + AutoEq, 4x True-Peak Limiter (ITU-R BS.1770-4), cosine Soft-Bypass, FDN-8 Hadamard Reverb, Dynamic Vocal Enhancer + 7.2 kHz De-Esser, ISO 226 Adaptive Loudness, Spatial & 8D Audio, Per-Device Audio Profiles
 - Native libFLAC 1.5.0 C++/NDK 16/24-bit integer PCM decoder, USB DAC Audio Pass (Bit-Perfect, SincResampler & TPDF dither) and seamless Opus to FLAC upgrade
 - Word-by-word synced Karaoke lyrics (YouLyPlus, LRCLIB, SimpMusic, BetterLyrics...) with AI translation (Gemini / Mistral / DeepL)
-- Mochy Cloud sync & instant Cloud Handoff across Android, Windows & Linux
+- Mochy Cloud sync & instant Cloud Handoff across Android devices, plus two-way mochypl1: / .mochypl playlist sharing with Windows & Linux
 - 60fps Re'cap video export, Look Modules (Liquid Glass, OLED, iPod, Vinyl), Home Widgets, Discord RPC & automatic OTA updates
